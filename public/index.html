@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=48" />
+  <link rel="stylesheet" href="./styles.css?v=49" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -1041,13 +1041,18 @@
         <button type="button" class="close-btn" data-close="analyticsModal">&times;</button>
       </div>
       <div class="modal-body export-modal-body">
+        <div class="analytics-month-nav">
+          <button type="button" class="btn btn-sm btn-outline" id="btnAnalyticsPrevMonth">‹ Prev</button>
+          <select id="analyticsMonthSelect" class="sort-select" aria-label="Select month"></select>
+          <button type="button" class="btn btn-sm btn-outline" id="btnAnalyticsNextMonth">Next ›</button>
+        </div>
         <div class="analytics-summary-grid">
           <div class="analytics-kpi analytics-kpi-ok">
-            <small>Saved This Month (Used / Sold)</small>
+            <small id="analyticsSavedLabel">Saved This Month (Used / Sold)</small>
             <strong id="analyticsSavedVal">₹0</strong>
           </div>
           <div class="analytics-kpi analytics-kpi-loss">
-            <small>Wasted / Expired This Month</small>
+            <small id="analyticsWastedLabel">Wasted / Expired This Month</small>
             <strong id="analyticsWastedVal">₹0</strong>
           </div>
           <div class="analytics-kpi analytics-kpi-rate">
@@ -1090,8 +1095,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=48" defer></script>
-  <script src="./cloud.js?v=48" defer></script>
-  <script src="./app.js?v=48" defer></script>
+  <script src="./config.js?v=49" defer></script>
+  <script src="./cloud.js?v=49" defer></script>
+  <script src="./app.js?v=49" defer></script>
 </body>
 </html>

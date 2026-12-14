@@ -676,8 +676,11 @@
       });
     }
 
-    if (activeFilter !== 'history' && selectedCalendarDate) {
-      rows = rows.filter((entry) => entry.item.expiryDate === selectedCalendarDate);
+    if (selectedCalendarDate) {
+      rows = rows.filter((entry) => {
+        const obj = activeFilter === 'history' ? entry : entry.item;
+        return obj.expiryDate === selectedCalendarDate;
+      });
     }
 
     const SECTION_TITLES = currentLang === 'hi'
@@ -696,10 +699,9 @@
           history: 'Completed History',
         };
     const baseTitle = SECTION_TITLES[activeFilter] || 'Items';
-    $('listSectionTitle').textContent =
-      activeFilter !== 'history' && selectedCalendarDate
-        ? `${baseTitle} (${formatReadableDate(selectedCalendarDate)})`
-        : baseTitle;
+    $('listSectionTitle').textContent = selectedCalendarDate
+      ? `${baseTitle} (${formatReadableDate(selectedCalendarDate)})`
+      : baseTitle;
     $('listCountPill').textContent = `${rows.length} ${currentLang === 'hi' ? 'आइटम' : `item${rows.length === 1 ? '' : 's'}`}`;
 
     const isCompact = viewMode === 'compact';
@@ -4890,7 +4892,10 @@
       closeModal('analyticsModal');
       render();
     });
-    $('btnOpenAnalytics').addEventListener('click', openAnalyticsModal);
+    $('btnOpenAnalytics').addEventListener('click', () => openAnalyticsModal());
+    $('btnAnalyticsPrevMonth').addEventListener('click', () => stepAnalyticsMonth(-1));
+    $('btnAnalyticsNextMonth').addEventListener('click', () => stepAnalyticsMonth(1));
+    $('analyticsMonthSelect').addEventListener('change', (e) => openAnalyticsModal(e.target.value));
 
     // Clearance Deal Studio
     $('btnBannerClearance').addEventListener('click', () => openClearanceModal());
@@ -5273,40 +5278,109 @@
     }
   }
 
+  let analyticsMonthKey = '';
+
+  function getAnalyticsMonthBounds(acct, refDate = todayLocal()) {
+    const currentMonth = formatDateInput(refDate).slice(0, 7);
+    const validMonths = [currentMonth];
+    const collectYm = (raw) => {
+      const m = String(raw || '').match(/^(\d{4})-(\d{2})/);
+      if (!m) return;
+      const yr = Number(m[1]);
+      const mo = Number(m[2]);
+      if (yr >= 2000 && yr <= 2099 && mo >= 1 && mo <= 12) {
+        validMonths.push(`${m[1]}-${m[2]}`);
+      }
+    };
+
+    if (acct?.createdAt) collectYm(acct.createdAt);
+    for (const item of acct?.items || []) {
+      collectYm(item.expiryDate);
+      if (typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)) {
+        collectYm(formatDateInput(new Date(item.createdAt)));
+      }
+    }
+    for (const h of acct?.history || []) {
+      collectYm(h.expiryDate);
+      collectYm(h.closedAt);
+    }
+
+    validMonths.sort();
+    const minMonth = validMonths[0];
+    const maxMonth = validMonths[validMonths.length - 1];
+
+    const months = [];
+    let [curY, curM] = minMonth.split('-').map(Number);
+    const [endY, endM] = maxMonth.split('-').map(Number);
+    while ((curY < endY || (curY === endY && curM <= endM)) && months.length < 180) {
+      months.push(`${curY}-${String(curM).padStart(2, '0')}`);
+      curM++;
+      if (curM > 12) {
+        curM = 1;
+        curY++;
+      }
+    }
+    return { currentMonth, minMonth, maxMonth, months };
+  }
+
   // ---------- Monthly Savings/Wastage & 7-Day Expiry Calendar ----------
-  function computeMonthlyAnalytics(acct, refDate = todayLocal()) {
-    const monthPrefix = formatDateInput(refDate).slice(0, 7);
+  function computeMonthlyAnalytics(acct, targetMonthOrRef = todayLocal(), refDateArg = todayLocal()) {
+    let refDate = refDateArg;
+    let monthPrefix;
+    if (typeof targetMonthOrRef === 'string' && /^\d{4}-\d{2}$/.test(targetMonthOrRef)) {
+      monthPrefix = targetMonthOrRef;
+    } else if (targetMonthOrRef instanceof Date && !Number.isNaN(targetMonthOrRef.getTime())) {
+      refDate = targetMonthOrRef;
+      monthPrefix = formatDateInput(refDate).slice(0, 7);
+    } else {
+      refDate = todayLocal();
+      monthPrefix = formatDateInput(refDate).slice(0, 7);
+    }
+    const currentMonth = formatDateInput(refDate).slice(0, 7);
+
     let savedValue = 0;
     let savedCount = 0;
     let wastedValue = 0;
     let wastedCount = 0;
+    const catTotals = new Map();
+    const dateCounts = new Map();
 
     for (const h of acct?.history || []) {
       const val = Number(h.price || 0) * Number(h.qty || 1);
-      const inMonth = String(h.closedAt || '').slice(0, 7) === monthPrefix;
-      if (!inMonth) continue;
-      if (h.outcome === 'used') {
+      const closedYm = String(h.closedAt || '').slice(0, 7);
+      const expYm = String(h.expiryDate || '').slice(0, 7);
+
+      if (h.outcome === 'used' && closedYm === monthPrefix) {
         savedValue += val;
         savedCount++;
-      } else if (h.outcome === 'removed') {
+      } else if (h.outcome === 'removed' && (expYm || closedYm) === monthPrefix) {
         wastedValue += val;
         wastedCount++;
+      }
+
+      if (h.expiryDate && expYm === monthPrefix) {
+        const prev = dateCounts.get(h.expiryDate) || { count: 0, hasExpired: false, hasActive: false, hasHistory: false };
+        prev.count++;
+        prev.hasHistory = true;
+        if (h.outcome === 'removed') prev.hasExpired = true;
+        dateCounts.set(h.expiryDate, prev);
       }
     }
 
     let activeExpiredVal = 0;
-    const catTotals = new Map();
-    const dateCounts = new Map();
-
     for (const item of acct?.items || []) {
       const st = getItemStatus(item);
       const val = Number(item.price || 0) * Number(item.qty || 1);
-      if (st.key === 'expired') activeExpiredVal += val;
+      const expYm = String(item.expiryDate || '').slice(0, 7) || currentMonth;
+      if (st.key === 'expired' && expYm === monthPrefix) {
+        activeExpiredVal += val;
+      }
       const cat = item.category || 'Other';
       catTotals.set(cat, (catTotals.get(cat) || 0) + val);
       if (item.expiryDate) {
-        const prev = dateCounts.get(item.expiryDate) || { count: 0, hasExpired: false };
+        const prev = dateCounts.get(item.expiryDate) || { count: 0, hasExpired: false, hasActive: false, hasHistory: false };
         prev.count++;
+        prev.hasActive = true;
         if (st.key === 'expired') prev.hasExpired = true;
         dateCounts.set(item.expiryDate, prev);
       }
@@ -5332,7 +5406,10 @@
   function toggleCalendarDateFilter(iso, fromModal = false) {
     selectedCalendarDate = selectedCalendarDate === iso ? '' : iso;
     if (selectedCalendarDate) {
-      activeFilter = 'all';
+      const acct = getActiveAccount();
+      const hasActive = (acct?.items || []).some((i) => i.expiryDate === selectedCalendarDate);
+      const hasHist = !hasActive && (acct?.history || []).some((h) => h.expiryDate === selectedCalendarDate);
+      activeFilter = hasHist ? 'history' : 'all';
       activeCategoryFilter = 'all';
     }
     currentPage = 1;
@@ -5398,10 +5475,62 @@
     }
   }
 
-  function openAnalyticsModal() {
+  function stepAnalyticsMonth(delta) {
     const acct = getActiveAccount();
     if (!acct) return;
-    const stats = computeMonthlyAnalytics(acct);
+    const { months, currentMonth } = getAnalyticsMonthBounds(acct);
+    const cur = analyticsMonthKey || currentMonth;
+    const idx = months.indexOf(cur);
+    if (idx === -1) return;
+    const nextIdx = Math.max(0, Math.min(months.length - 1, idx + delta));
+    openAnalyticsModal(months[nextIdx]);
+  }
+
+  function openAnalyticsModal(forcedMonthKey = null) {
+    const acct = getActiveAccount();
+    if (!acct) return;
+    const bounds = getAnalyticsMonthBounds(acct);
+    analyticsMonthKey =
+      forcedMonthKey && bounds.months.includes(forcedMonthKey)
+        ? forcedMonthKey
+        : bounds.currentMonth;
+
+    const monthSel = $('analyticsMonthSelect');
+    if (monthSel) {
+      monthSel.innerHTML = '';
+      for (const ym of bounds.months) {
+        const [y, m] = ym.split('-').map(Number);
+        const dt = new Date(y, m - 1, 1);
+        const label = dt.toLocaleDateString(currentLang === 'hi' ? 'hi-IN' : 'en-IN', {
+          month: 'short',
+          year: 'numeric',
+        });
+        const opt = document.createElement('option');
+        opt.value = ym;
+        opt.textContent = ym === bounds.currentMonth ? `${label} (${currentLang === 'hi' ? 'चालू माह' : 'Current'})` : label;
+        monthSel.appendChild(opt);
+      }
+      monthSel.value = analyticsMonthKey;
+    }
+
+    const curIdx = bounds.months.indexOf(analyticsMonthKey);
+    if ($('btnAnalyticsPrevMonth')) $('btnAnalyticsPrevMonth').disabled = curIdx <= 0;
+    if ($('btnAnalyticsNextMonth')) $('btnAnalyticsNextMonth').disabled = curIdx >= bounds.months.length - 1;
+
+    const [selYr, selMo] = analyticsMonthKey.split('-').map(Number);
+    const selDt = new Date(selYr, selMo - 1, 1);
+    const monthTitle = selDt.toLocaleDateString(currentLang === 'hi' ? 'hi-IN' : 'en-IN', {
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const stats = computeMonthlyAnalytics(acct, analyticsMonthKey);
+    if ($('analyticsSavedLabel')) {
+      $('analyticsSavedLabel').textContent = currentLang === 'hi' ? `बचत (${monthTitle})` : `Saved (${monthTitle})`;
+    }
+    if ($('analyticsWastedLabel')) {
+      $('analyticsWastedLabel').textContent = currentLang === 'hi' ? `एक्सपायर / नुकसान (${monthTitle})` : `Wasted / Expired (${monthTitle})`;
+    }
     $('analyticsSavedVal').textContent = `₹${stats.savedValue}`;
     $('analyticsWastedVal').textContent = `₹${stats.wastedValue}`;
     $('analyticsSaveRate').textContent = `${stats.saveRate}%`;
@@ -5439,20 +5568,16 @@
             })
             .join('');
 
-    const now = todayLocal();
-    const yr = now.getFullYear();
-    const mo = now.getMonth();
+    const yr = selYr;
+    const mo = selMo - 1;
     const daysInMonth = new Date(yr, mo + 1, 0).getDate();
-    $('analyticsCalendarTitle').textContent = now.toLocaleDateString(currentLang === 'hi' ? 'hi-IN' : 'en-IN', {
-      month: 'long',
-      year: 'numeric',
-    });
+    $('analyticsCalendarTitle').textContent = monthTitle;
     $('btnCalendarClearFilter').classList.toggle('hidden', !selectedCalendarDate);
     if ($('analyticsCalendarHelp')) {
       $('analyticsCalendarHelp').textContent =
         currentLang === 'hi'
-          ? '🟡 जल्द एक्सपायर • 🔴 एक्सपायर • तारीख पर टैप करके उस दिन के आइटम देखें'
-          : '🟡 Expiring • 🔴 Expired • Numbers show item count. Tap any date to filter.';
+          ? '🟡 जल्द एक्सपायर • 🔴 एक्सपायर • 🟢 उपयोग किए गए • तारीख पर टैप करें'
+          : '🟡 Expiring • 🔴 Expired • 🟢 Completed • Tap any date to filter.';
     }
 
     const calGrid = $('analyticsCalendarGrid');
@@ -5466,9 +5591,15 @@
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${yr}-${String(mo + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const info = stats.dateCounts.get(iso);
+      let stateClass = '';
+      if (info) {
+        if (info.hasExpired) stateClass = ' has-expired';
+        else if (info.hasActive) stateClass = ' has-items';
+        else if (info.hasHistory) stateClass = ' has-history';
+      }
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = `month-cal-cell${info ? (info.hasExpired ? ' has-expired' : ' has-items') : ''}${selectedCalendarDate === iso ? ' active-day' : ''}`;
+      cell.className = `month-cal-cell${stateClass}${selectedCalendarDate === iso ? ' active-day' : ''}`;
       cell.innerHTML = `<span>${day}</span>${info ? `<span class="month-cal-dot">${info.count}</span>` : ''}`;
       cell.addEventListener('click', () => toggleCalendarDateFilter(iso, true));
       calGrid.appendChild(cell);

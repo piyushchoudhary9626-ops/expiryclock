@@ -2333,6 +2333,32 @@ body {
   min-height: 44px;
 }
 
+.analytics-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.analytics-month-nav select {
+  flex: 1;
+  min-width: 140px;
+}
+
+.month-cal-cell.has-history {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  font-weight: 700;
+}
+
+.month-cal-cell.has-history .month-cal-dot {
+  color: var(--ok);
+}
+
 .weekly-days-row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
