@@ -574,6 +574,9 @@
 
     syncMobileNavActive();
     syncProUi(acct);
+    if ($('btnBannerClearance')) {
+      $('btnBannerClearance').classList.toggle('hidden', !shop || getDiscountCandidateItems(acct).length === 0);
+    }
     renderWeeklyCalendarAndSummary(acct);
     renderList();
   }
@@ -762,12 +765,13 @@
 
     const pillClass =
       st.key === 'expired' ? 'pill-expired' : st.key === 'soon' ? 'pill-soon' : 'pill-safe';
+    const canOfferDiscount = shop && isItemDiscountEligible(item, st);
     const finishLabel = currentLang === 'hi'
       ? (shop ? 'बिक गया' : 'इस्तेमाल हुआ')
       : (shop ? 'Mark Sold' : 'Mark Finished');
     const waLabel = currentLang === 'hi'
-      ? (shop && st.key === 'soon' ? '🏷️ ऑफ़र' : 'शेयर')
-      : (shop && st.key === 'soon' ? '🏷️ Offer' : 'Share');
+      ? (canOfferDiscount ? '🏷️ ऑफ़र' : 'शेयर')
+      : (canOfferDiscount ? '🏷️ Offer' : 'Share');
     const editLabel = currentLang === 'hi' ? 'बदलें' : 'Edit';
     const stickerLabel = currentLang === 'hi' ? 'स्टिकर' : 'Sticker';
     const deleteLabel = currentLang === 'hi' ? 'हटाएं' : 'Delete';
@@ -3109,7 +3113,7 @@
   }
 
   function shareSingleWhatsApp(item, st) {
-    if (isShopAccount() && st.key === 'soon') {
+    if (isShopAccount() && isItemDiscountEligible(item, st)) {
       openClearanceModal(item.id);
       return;
     }
@@ -5608,14 +5612,31 @@
   }
 
   // ---------- Special Store Offer Studio (WhatsApp Status / Customer Offer) ----------
+  function getDiscountLastDateIso(expiryDateStr) {
+    const dt = parseLocalDate(expiryDateStr);
+    if (!dt || Number.isNaN(dt.getTime())) return String(expiryDateStr || '');
+    return formatDateInput(addDays(dt, -3));
+  }
+
+  function isItemDiscountEligible(item, st = null) {
+    if (!item || !item.expiryDate) return false;
+    const status = st || getItemStatus(item);
+    const daysLeft = Number(status?.left);
+    const qty = Number(item.qty || 1);
+    // Never offer discounts when < 7 days remain or item is expired
+    if (!Number.isFinite(daysLeft) || daysLeft < 7) return false;
+    if (qty > 20) return daysLeft <= 62; // >20 qty: up to 2 months before expiry
+    if (qty < 5) return daysLeft <= 15;  // <5 qty: up to 15 days before expiry
+    return daysLeft <= 30;               // 5..20 qty: up to 1 month before expiry
+  }
+
   function getDiscountCandidateItems(acct) {
     if (!acct || !Array.isArray(acct.items)) return [];
-    const nonExpired = acct.items
+    return acct.items
       .map((item) => ({ item, st: getItemStatus(item) }))
-      .filter(({ st }) => st.key !== 'expired')
-      .sort((a, b) => a.st.left - b.st.left);
-    const soonOnly = nonExpired.filter(({ st }) => st.key === 'soon').map(({ item }) => item);
-    return soonOnly.length > 0 ? soonOnly : nonExpired.slice(0, 12).map(({ item }) => item);
+      .filter(({ item, st }) => isItemDiscountEligible(item, st))
+      .sort((a, b) => a.st.left - b.st.left)
+      .map(({ item }) => item);
   }
 
   function buildClearanceOfferText(acctName, items, discountPct, lang = 'en') {
@@ -5626,7 +5647,9 @@
       const mrp = Number(item.price || 0);
       const qty = Number(item.qty || 1);
       const offer = mrp > 0 ? Math.max(1, Math.round(mrp * factor)) : 0;
-      const validTill = formatReadableDate(item.expiryDate);
+      // Offer closes 3 days before expiry so customer always gets usable shelf life
+      const lastOfferIso = getDiscountLastDateIso(item.expiryDate);
+      const validTill = formatReadableDate(lastOfferIso);
       const priceStr =
         mrp > 0
           ? (lang === 'hi' ? `MRP ₹${mrp} → ऑफ़र ₹${offer}` : `MRP ₹${mrp} → Offer ₹${offer}`)
@@ -5667,8 +5690,8 @@
     if (currentClearanceCandidates.length === 0) {
       list.innerHTML =
         currentLang === 'hi'
-          ? '<p class="muted-note" style="margin:6px;">ऑफ़र बनाने के लिए कोई वैध (नॉन-एक्सपायर्ड) आइटम उपलब्ध नहीं है। एक्सपायर हो चुके आइटम छूट सूची में नहीं आते।</p>'
-          : '<p class="muted-note" style="margin:6px;">No active non-expired items available for discount offers (expired items are excluded).</p>';
+          ? '<p class="muted-note" style="margin:6px;">अभी कोई पात्र स्टॉक नहीं (नियम: 7 दिन से कम बचे आइटम शामिल नहीं; &lt;5 मात्रा पर 7–15 दिन, 5–20 पर 7–30 दिन, &gt;20 पर 7 दिन–2 माह बचे हों)।</p>'
+          : '<p class="muted-note" style="margin:6px;">No eligible items right now (needs ≥7d left; &lt;5 qty at 7–15d, 5–20 qty at 7–30d, &gt;20 qty up to 2 months left).</p>';
       $('clearanceMessageInput').value = '';
       return;
     }
@@ -5679,10 +5702,12 @@
       const checked = clearanceSelectedIds.has(item.id);
       const mrp = Number(item.price || 0);
       const offer = mrp > 0 ? Math.max(1, Math.round(mrp * factor)) : 0;
+      const st = getItemStatus(item);
+      const lastOfferIso = getDiscountLastDateIso(item.expiryDate);
       row.innerHTML = `
         <span class="clearance-row-left">
           <input type="checkbox" ${checked ? 'checked' : ''} />
-          <span><strong>${escapeHtml(item.name)}</strong> (${item.qty || 1} qty • till ${formatReadableDate(item.expiryDate)})</span>
+          <span><strong>${escapeHtml(item.name)}</strong> (${item.qty || 1} qty • Offer till ${formatReadableDate(lastOfferIso)} • Exp ${formatReadableDate(item.expiryDate)}, ${st.left}d left)</span>
         </span>
         <span class="clearance-row-price">${mrp > 0 ? `₹${mrp} → ₹${offer}` : `${clearanceDiscountPct}% OFF`}</span>
       `;
@@ -5700,13 +5725,6 @@
     const acct = getActiveAccount();
     if (!acct) return;
     currentClearanceCandidates = getDiscountCandidateItems(acct);
-    if (preselectItemId && !currentClearanceCandidates.some((i) => i.id === preselectItemId)) {
-      const directItem = acct.items.find((i) => i.id === preselectItemId);
-      if (directItem && getItemStatus(directItem).key !== 'expired') {
-        currentClearanceCandidates.unshift(directItem);
-      }
-    }
-
     clearanceSelectedIds = new Set(
       preselectItemId && currentClearanceCandidates.some((i) => i.id === preselectItemId)
         ? [preselectItemId]
