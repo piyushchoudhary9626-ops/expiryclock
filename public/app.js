@@ -4392,6 +4392,7 @@
       el.addEventListener('click', () => {
         activeFilter = el.dataset.filter;
         activeCategoryFilter = 'all';
+        selectedCalendarDate = '';
         currentPage = 1;
         render();
         const toolbar = $('itemsToolbar');
@@ -5328,6 +5329,23 @@
     };
   }
 
+  function toggleCalendarDateFilter(iso, fromModal = false) {
+    selectedCalendarDate = selectedCalendarDate === iso ? '' : iso;
+    if (selectedCalendarDate) {
+      activeFilter = 'all';
+      activeCategoryFilter = 'all';
+    }
+    currentPage = 1;
+    if (fromModal) closeModal('analyticsModal');
+    render();
+    if (selectedCalendarDate) {
+      const target = $('listSectionTitle') || $('itemsToolbar');
+      if (target && target.scrollIntoView) {
+        setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 40);
+      }
+    }
+  }
+
   function renderWeeklyCalendarAndSummary(acct) {
     const stats = computeMonthlyAnalytics(acct);
     if ($('monthSavedPill')) {
@@ -5375,12 +5393,7 @@
         <strong class="cal-day-num">${dt.getDate()}</strong>
         <span class="cal-day-badge">${escapeHtml(countLabel)}</span>
       `;
-      btn.addEventListener('click', () => {
-        selectedCalendarDate = selectedCalendarDate === iso ? '' : iso;
-        if (selectedCalendarDate && activeFilter === 'history') activeFilter = 'all';
-        currentPage = 1;
-        render();
-      });
+      btn.addEventListener('click', () => toggleCalendarDateFilter(iso, false));
       grid.appendChild(btn);
     }
   }
@@ -5457,13 +5470,7 @@
       cell.type = 'button';
       cell.className = `month-cal-cell${info ? (info.hasExpired ? ' has-expired' : ' has-items') : ''}${selectedCalendarDate === iso ? ' active-day' : ''}`;
       cell.innerHTML = `<span>${day}</span>${info ? `<span class="month-cal-dot">${info.count}</span>` : ''}`;
-      cell.addEventListener('click', () => {
-        selectedCalendarDate = selectedCalendarDate === iso ? '' : iso;
-        if (selectedCalendarDate && activeFilter === 'history') activeFilter = 'all';
-        currentPage = 1;
-        closeModal('analyticsModal');
-        render();
-      });
+      cell.addEventListener('click', () => toggleCalendarDateFilter(iso, true));
       calGrid.appendChild(cell);
     }
     openModal('analyticsModal');
