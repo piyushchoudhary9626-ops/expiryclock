@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=50" />
+  <link rel="stylesheet" href="./styles.css?v=51" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -783,6 +783,43 @@
           <label for="setWhatsapp">WhatsApp Number (Required) *</label>
           <input type="tel" id="setWhatsapp" required placeholder="91XXXXXXXXXX" />
         </div>
+        <div class="form-group full shop-only hidden" id="shopDiscountRulesSection">
+          <div class="rules-section-head">
+            <strong>🏷️ Store Discount Eligibility Rules</strong>
+            <button type="button" class="btn btn-sm btn-outline" id="btnResetDiscountRules">↺ Reset Defaults</button>
+          </div>
+          <p class="muted-note" style="margin:2px 0 8px;">Set when items become eligible for store discounts (defaults keep &ge;7d left and close offers 3d before expiry).</p>
+          <div class="rules-grid">
+            <label class="rule-field">
+              <span>Min Days Left Floor</span>
+              <input type="number" id="ruleMinDaysLeft" min="0" max="60" value="7" />
+            </label>
+            <label class="rule-field">
+              <span>Stop Offer Days Before Exp</span>
+              <input type="number" id="ruleOfferCutoffDays" min="0" max="30" value="3" />
+            </label>
+            <label class="rule-field">
+              <span>Small Qty (&lt; N units)</span>
+              <input type="number" id="ruleLowQtyMax" min="1" max="100" value="5" />
+            </label>
+            <label class="rule-field">
+              <span>Small Qty Window (Days)</span>
+              <input type="number" id="ruleLowMaxDays" min="1" max="180" value="15" />
+            </label>
+            <label class="rule-field">
+              <span>Medium Qty Window (Days)</span>
+              <input type="number" id="ruleMedMaxDays" min="1" max="180" value="30" />
+            </label>
+            <label class="rule-field">
+              <span>Large Qty (&gt; N units)</span>
+              <input type="number" id="ruleHighQtyMin" min="2" max="500" value="20" />
+            </label>
+            <label class="rule-field">
+              <span>Large Qty Window (Days)</span>
+              <input type="number" id="ruleHighMaxDays" min="1" max="365" value="62" />
+            </label>
+          </div>
+        </div>
         <div class="form-actions full">
           <button type="button" class="btn btn-danger-outline btn-sm" id="btnDeleteAccount">Delete Account</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnClearAccount">Clear Items</button>
@@ -1003,9 +1040,12 @@
         <button type="button" class="close-btn" data-close="clearanceModal">&times;</button>
       </div>
       <div class="modal-body export-modal-body">
-        <p class="muted-note" style="margin:0;">
-          Smart discount rules: <strong>&lt;5 qty</strong> (7–15d left), <strong>5–20 qty</strong> (7–30d left), <strong>&gt;20 qty</strong> (up to 2 months left). Offer ends <strong>3 days before expiry</strong> so buyers always get usable shelf life.
-        </p>
+        <div class="clearance-rule-top">
+          <p class="muted-note" id="clearanceRuleSummary" style="margin:0;flex:1;">
+            Smart discount rules: <strong>&lt;5 qty</strong> (7–15d left), <strong>5–20 qty</strong> (7–30d left), <strong>&gt;20 qty</strong> (up to 2 months left). Offer ends <strong>3 days before expiry</strong> so buyers always get usable shelf life.
+          </p>
+          <button type="button" class="btn btn-sm btn-outline" id="btnClearanceOpenRules">⚙️ Edit Rules</button>
+        </div>
 
         <div class="clearance-discount-bar">
           <span class="presets-title" style="margin:0;">Discount %:</span>
@@ -1095,8 +1135,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=50" defer></script>
-  <script src="./cloud.js?v=50" defer></script>
-  <script src="./app.js?v=50" defer></script>
+  <script src="./config.js?v=51" defer></script>
+  <script src="./cloud.js?v=51" defer></script>
+  <script src="./app.js?v=51" defer></script>
 </body>
 </html>

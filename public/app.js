@@ -86,6 +86,7 @@
       alertLogs: Array.isArray(u?.alertLogs) ? u.alertLogs.slice(0, 30) : [],
       isPro: Boolean(u?.isPro),
       proPlan: String(u?.proPlan || ''),
+      discountRules: u?.discountRules ? normalizeDiscountRules(u.discountRules) : null,
       createdAt: String(u?.createdAt || new Date().toISOString()),
       items: Array.isArray(u?.items) ? u.items : [],
       history: Array.isArray(u?.history) ? u.history : [],
@@ -575,7 +576,7 @@
     syncMobileNavActive();
     syncProUi(acct);
     if ($('btnBannerClearance')) {
-      $('btnBannerClearance').classList.toggle('hidden', !shop || getDiscountCandidateItems(acct).length === 0);
+      $('btnBannerClearance').classList.toggle('hidden', !shop);
     }
     renderWeeklyCalendarAndSummary(acct);
     renderList();
@@ -765,7 +766,8 @@
 
     const pillClass =
       st.key === 'expired' ? 'pill-expired' : st.key === 'soon' ? 'pill-soon' : 'pill-safe';
-    const canOfferDiscount = shop && isItemDiscountEligible(item, st);
+    const acct = getActiveAccount();
+    const canOfferDiscount = shop && isItemDiscountEligible(item, st, acct);
     const finishLabel = currentLang === 'hi'
       ? (shop ? 'बिक गया' : 'इस्तेमाल हुआ')
       : (shop ? 'Mark Sold' : 'Mark Finished');
@@ -3113,11 +3115,11 @@
   }
 
   function shareSingleWhatsApp(item, st) {
-    if (isShopAccount() && isItemDiscountEligible(item, st)) {
+    const acct = getActiveAccount();
+    if (isShopAccount() && isItemDiscountEligible(item, st, acct)) {
       openClearanceModal(item.id);
       return;
     }
-    const acct = getActiveAccount();
     const msg = `*[EXPIRY REMINDER] ${acct.accountName}*\nItem: *${item.name}*\nStatus: ${st.label}\nExpiry: ${formatReadableDate(item.expiryDate)}\nQty: ${item.qty || 1}\n\nMark finished in ShelfGuard if already used.`;
     window.open(buildWhatsAppUrl(msg), '_blank', 'noopener');
   }
@@ -4373,7 +4375,17 @@
 
     $('btnOpenExport').addEventListener('click', () => openExportModal('all'));
 
-    function openSettingsModal() {
+    function populateDiscountRulesInputs(rules) {
+      if ($('ruleMinDaysLeft')) $('ruleMinDaysLeft').value = String(rules.minDaysLeft);
+      if ($('ruleOfferCutoffDays')) $('ruleOfferCutoffDays').value = String(rules.offerCutoffDays);
+      if ($('ruleLowQtyMax')) $('ruleLowQtyMax').value = String(rules.lowQtyMax);
+      if ($('ruleLowMaxDays')) $('ruleLowMaxDays').value = String(rules.lowMaxDays);
+      if ($('ruleMedMaxDays')) $('ruleMedMaxDays').value = String(rules.medMaxDays);
+      if ($('ruleHighQtyMin')) $('ruleHighQtyMin').value = String(rules.highQtyMin);
+      if ($('ruleHighMaxDays')) $('ruleHighMaxDays').value = String(rules.highMaxDays);
+    }
+
+    function openSettingsModal(focusDiscountRules = false) {
       const acct = getActiveAccount();
       if (!acct) return;
       $('setAccountNameLabel').textContent = isShopAccount() ? 'Shop / Business Name' : 'Home / Personal Name';
@@ -4381,7 +4393,14 @@
       $('setDefaultRemind').value = acct.defaultReminderDays || (isShopAccount() ? 15 : 3);
       $('setAlertTime').value = acct.alertTime || '09:00';
       $('setWhatsapp').value = acct.whatsappNumber || '';
+      populateDiscountRulesInputs(getDiscountRules(acct));
       openModal('settingsModal');
+      if (focusDiscountRules && $('shopDiscountRulesSection')) {
+        setTimeout(() => {
+          $('shopDiscountRulesSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if ($('ruleMinDaysLeft')) $('ruleMinDaysLeft').focus();
+        }, 80);
+      }
     }
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -4618,11 +4637,39 @@
       acct.defaultReminderDays = Math.max(1, Number($('setDefaultRemind').value || (isShopAccount() ? 15 : 3)));
       acct.alertTime = $('setAlertTime').value || '09:00';
       acct.whatsappNumber = phone;
+      if (isShopAccount()) {
+        const updatedRules = normalizeDiscountRules({
+          minDaysLeft: $('ruleMinDaysLeft')?.value,
+          offerCutoffDays: $('ruleOfferCutoffDays')?.value,
+          lowQtyMax: $('ruleLowQtyMax')?.value,
+          lowMaxDays: $('ruleLowMaxDays')?.value,
+          medMaxDays: $('ruleMedMaxDays')?.value,
+          highQtyMin: $('ruleHighQtyMin')?.value,
+          highMaxDays: $('ruleHighMaxDays')?.value,
+        });
+        acct.discountRules = updatedRules;
+        try {
+          localStorage.setItem(`sg_discount_rules_${acct.id}`, JSON.stringify(updatedRules));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
       saveStore();
       closeModal('settingsModal');
       render();
       showToast(`${acct.accountName} settings saved!`);
+      if (returnToClearanceAfterSettings) {
+        returnToClearanceAfterSettings = false;
+        openClearanceModal();
+      }
     });
+
+    if ($('btnResetDiscountRules')) {
+      $('btnResetDiscountRules').addEventListener('click', () => {
+        populateDiscountRulesInputs(normalizeDiscountRules(null));
+        showToast('Default discount rules restored (click Save Settings to apply).');
+      });
+    }
 
     document.querySelectorAll('#exportStatusGroup input[type="checkbox"]').forEach((cb) => {
       cb.addEventListener('change', updateExportPreview);
@@ -4903,6 +4950,13 @@
 
     // Clearance Deal Studio
     $('btnBannerClearance').addEventListener('click', () => openClearanceModal());
+    if ($('btnClearanceOpenRules')) {
+      $('btnClearanceOpenRules').addEventListener('click', () => {
+        returnToClearanceAfterSettings = true;
+        closeModal('clearanceModal');
+        openSettingsModal(true);
+      });
+    }
     document.querySelectorAll('#clearanceDiscountPills [data-discount]').forEach((chip) => {
       chip.addEventListener('click', () => {
         setClearanceDiscount(Number(chip.dataset.discount));
@@ -5612,34 +5666,80 @@
   }
 
   // ---------- Special Store Offer Studio (WhatsApp Status / Customer Offer) ----------
-  function getDiscountLastDateIso(expiryDateStr) {
-    const dt = parseLocalDate(expiryDateStr);
-    if (!dt || Number.isNaN(dt.getTime())) return String(expiryDateStr || '');
-    return formatDateInput(addDays(dt, -3));
+  let returnToClearanceAfterSettings = false;
+
+  function normalizeDiscountRules(raw) {
+    const numOr = (val, fallback, min, max) => {
+      const n = Number(val);
+      if (val === '' || val === null || val === undefined || !Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, Math.round(n)));
+    };
+    const minDaysLeft = numOr(raw?.minDaysLeft, 7, 0, 60);
+    const offerCutoffDays = numOr(raw?.offerCutoffDays, 3, 0, 30);
+    const lowQtyMax = numOr(raw?.lowQtyMax, 5, 1, 100);
+    const highQtyMin = Math.max(lowQtyMax, numOr(raw?.highQtyMin, 20, 2, 500));
+    const lowMaxDays = Math.max(minDaysLeft, numOr(raw?.lowMaxDays, 15, 1, 180));
+    const medMaxDays = Math.max(minDaysLeft, numOr(raw?.medMaxDays, 30, 1, 180));
+    const highMaxDays = Math.max(minDaysLeft, numOr(raw?.highMaxDays, 62, 1, 365));
+    return {
+      minDaysLeft,
+      offerCutoffDays,
+      lowQtyMax,
+      lowMaxDays,
+      medMaxDays,
+      highQtyMin,
+      highMaxDays,
+    };
   }
 
-  function isItemDiscountEligible(item, st = null) {
+  function getDiscountRules(acctOrRules = null) {
+    if (acctOrRules && typeof acctOrRules.minDaysLeft === 'number') {
+      return normalizeDiscountRules(acctOrRules);
+    }
+    if (acctOrRules?.discountRules) {
+      return normalizeDiscountRules(acctOrRules.discountRules);
+    }
+    if (acctOrRules?.id && typeof localStorage !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(`sg_discount_rules_${acctOrRules.id}`);
+        if (stored) return normalizeDiscountRules(JSON.parse(stored));
+      } catch {
+        // ignore parse errors
+      }
+    }
+    return normalizeDiscountRules(null);
+  }
+
+  function getDiscountLastDateIso(expiryDateStr, acctOrRules = null) {
+    const dt = parseLocalDate(expiryDateStr);
+    if (!dt || Number.isNaN(dt.getTime())) return String(expiryDateStr || '');
+    const rules = getDiscountRules(acctOrRules);
+    return formatDateInput(addDays(dt, -rules.offerCutoffDays));
+  }
+
+  function isItemDiscountEligible(item, st = null, acctOrRules = null) {
     if (!item || !item.expiryDate) return false;
     const status = st || getItemStatus(item);
     const daysLeft = Number(status?.left);
     const qty = Number(item.qty || 1);
-    // Never offer discounts when < 7 days remain or item is expired
-    if (!Number.isFinite(daysLeft) || daysLeft < 7) return false;
-    if (qty > 20) return daysLeft <= 62; // >20 qty: up to 2 months before expiry
-    if (qty < 5) return daysLeft <= 15;  // <5 qty: up to 15 days before expiry
-    return daysLeft <= 30;               // 5..20 qty: up to 1 month before expiry
+    const rules = getDiscountRules(acctOrRules);
+    if (!Number.isFinite(daysLeft) || daysLeft < rules.minDaysLeft) return false;
+    if (qty > rules.highQtyMin) return daysLeft <= rules.highMaxDays;
+    if (qty < rules.lowQtyMax) return daysLeft <= rules.lowMaxDays;
+    return daysLeft <= rules.medMaxDays;
   }
 
   function getDiscountCandidateItems(acct) {
     if (!acct || !Array.isArray(acct.items)) return [];
+    const rules = getDiscountRules(acct);
     return acct.items
       .map((item) => ({ item, st: getItemStatus(item) }))
-      .filter(({ item, st }) => isItemDiscountEligible(item, st))
+      .filter(({ item, st }) => isItemDiscountEligible(item, st, rules))
       .sort((a, b) => a.st.left - b.st.left)
       .map(({ item }) => item);
   }
 
-  function buildClearanceOfferText(acctName, items, discountPct, lang = 'en') {
+  function buildClearanceOfferText(acctName, items, discountPct, lang = 'en', acctOrRules = null) {
     const pct = Math.max(5, Math.min(90, Math.round(Number(discountPct || 20))));
     if (!items || items.length === 0) return '';
     const factor = (100 - pct) / 100;
@@ -5647,8 +5747,7 @@
       const mrp = Number(item.price || 0);
       const qty = Number(item.qty || 1);
       const offer = mrp > 0 ? Math.max(1, Math.round(mrp * factor)) : 0;
-      // Offer closes 3 days before expiry so customer always gets usable shelf life
-      const lastOfferIso = getDiscountLastDateIso(item.expiryDate);
+      const lastOfferIso = getDiscountLastDateIso(item.expiryDate, acctOrRules);
       const validTill = formatReadableDate(lastOfferIso);
       const priceStr =
         mrp > 0
@@ -5668,7 +5767,7 @@
 
   function refreshClearancePreview(acct, candidateItems) {
     const selected = candidateItems.filter((it) => clearanceSelectedIds.has(it.id));
-    $('clearanceMessageInput').value = buildClearanceOfferText(acct.accountName, selected, clearanceDiscountPct, currentLang);
+    $('clearanceMessageInput').value = buildClearanceOfferText(acct.accountName, selected, clearanceDiscountPct, currentLang, acct);
   }
 
   function setClearanceDiscount(pct, syncInput = true) {
@@ -5687,11 +5786,32 @@
     const list = $('clearanceItemsList');
     if (!list) return;
     list.innerHTML = '';
-    if (currentClearanceCandidates.length === 0) {
-      list.innerHTML =
+    const rules = getDiscountRules(acct);
+    if ($('clearanceRuleSummary')) {
+      $('clearanceRuleSummary').innerHTML =
         currentLang === 'hi'
-          ? '<p class="muted-note" style="margin:6px;">अभी कोई पात्र स्टॉक नहीं (नियम: 7 दिन से कम बचे आइटम शामिल नहीं; &lt;5 मात्रा पर 7–15 दिन, 5–20 पर 7–30 दिन, &gt;20 पर 7 दिन–2 माह बचे हों)।</p>'
-          : '<p class="muted-note" style="margin:6px;">No eligible items right now (needs ≥7d left; &lt;5 qty at 7–15d, 5–20 qty at 7–30d, &gt;20 qty up to 2 months left).</p>';
+          ? `नियम: <strong>&lt;${rules.lowQtyMax} qty</strong> (${rules.minDaysLeft}–${rules.lowMaxDays}d), <strong>${rules.lowQtyMax}–${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.medMaxDays}d), <strong>&gt;${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.highMaxDays}d). ऑफ़र एक्सपायरी से <strong>${rules.offerCutoffDays} दिन पहले</strong> बंद होगा।`
+          : `Rules: <strong>&lt;${rules.lowQtyMax} qty</strong> (${rules.minDaysLeft}–${rules.lowMaxDays}d), <strong>${rules.lowQtyMax}–${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.medMaxDays}d), <strong>&gt;${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.highMaxDays}d). Offer ends <strong>${rules.offerCutoffDays}d before expiry</strong>.`;
+    }
+    if (currentClearanceCandidates.length === 0) {
+      const box = document.createElement('div');
+      box.className = 'clearance-empty-rules';
+      box.innerHTML = `
+        <p class="muted-note" style="margin:0;">
+          ${currentLang === 'hi'
+            ? 'अभी इन नियमों के अनुसार कोई आइटम डिस्काउंट के लिए तैयार नहीं है। आप नीचे बटन से अपने दुकान के हिसाब से नियम बदल सकते हैं:'
+            : 'No items currently match these discount rules. You can customize the rules for your shop below:'}
+        </p>
+        <button type="button" class="btn btn-sm btn-primary" id="btnEmptySetDiscountRules">
+          ${currentLang === 'hi' ? '⚙️ डिस्काउंट नियम सेट / बदलाव करें' : '⚙️ Set / Modify Discount Rules'}
+        </button>
+      `;
+      box.querySelector('#btnEmptySetDiscountRules').addEventListener('click', () => {
+        returnToClearanceAfterSettings = true;
+        closeModal('clearanceModal');
+        openSettingsModal(true);
+      });
+      list.appendChild(box);
       $('clearanceMessageInput').value = '';
       return;
     }
@@ -5703,7 +5823,7 @@
       const mrp = Number(item.price || 0);
       const offer = mrp > 0 ? Math.max(1, Math.round(mrp * factor)) : 0;
       const st = getItemStatus(item);
-      const lastOfferIso = getDiscountLastDateIso(item.expiryDate);
+      const lastOfferIso = getDiscountLastDateIso(item.expiryDate, rules);
       row.innerHTML = `
         <span class="clearance-row-left">
           <input type="checkbox" ${checked ? 'checked' : ''} />
