@@ -5476,25 +5476,40 @@
     openModal('analyticsModal');
   }
 
-  // ---------- Clearance Deal Studio (WhatsApp Status / Customer Offer) ----------
+  // ---------- Special Store Offer Studio (WhatsApp Status / Customer Offer) ----------
+  function getDiscountCandidateItems(acct) {
+    if (!acct || !Array.isArray(acct.items)) return [];
+    const nonExpired = acct.items
+      .map((item) => ({ item, st: getItemStatus(item) }))
+      .filter(({ st }) => st.key !== 'expired')
+      .sort((a, b) => a.st.left - b.st.left);
+    const soonOnly = nonExpired.filter(({ st }) => st.key === 'soon').map(({ item }) => item);
+    return soonOnly.length > 0 ? soonOnly : nonExpired.slice(0, 12).map(({ item }) => item);
+  }
+
   function buildClearanceOfferText(acctName, items, discountPct, lang = 'en') {
     const pct = Math.max(5, Math.min(90, Math.round(Number(discountPct || 20))));
     if (!items || items.length === 0) return '';
     const factor = (100 - pct) / 100;
     const lines = items.map((item) => {
       const mrp = Number(item.price || 0);
+      const qty = Number(item.qty || 1);
       const offer = mrp > 0 ? Math.max(1, Math.round(mrp * factor)) : 0;
+      const validTill = formatReadableDate(item.expiryDate);
       const priceStr =
         mrp > 0
           ? (lang === 'hi' ? `MRP ₹${mrp} → ऑफ़र ₹${offer}` : `MRP ₹${mrp} → Offer ₹${offer}`)
           : `${pct}% OFF`;
-      return `• *${item.name}* (${item.qty || 1} left) — *${priceStr}* | Exp: ${formatReadableDate(item.expiryDate)}`;
+      if (lang === 'hi') {
+        return `• *${item.name}* — *${priceStr}*\n  मात्रा: ${qty} उपलब्ध | ऑफ़र इस तारीख तक: ${validTill}`;
+      }
+      return `• *${item.name}* — *${priceStr}*\n  Qty: ${qty} available | Offer valid till: ${validTill}`;
     });
 
     if (lang === 'hi') {
-      return `🔥 *आज का फ्रेश क्लीयरेंस ऑफ़र (${pct}% छूट) — ${acctName}*\n\n${lines.join('\n')}\n\n⏳ सीमित स्टॉक! ऑर्डर या पिकअप के लिए अभी मैसेज करें।`;
+      return `🔥 *स्पेशल स्टोर ऑफ़र (${pct}% छूट) — ${acctName}*\n\n${lines.join('\n')}\n\n⏳ सीमित स्टॉक! ऑर्डर या बुक करने के लिए अभी मैसेज करें।`;
     }
-    return `🔥 *TODAY'S FRESH CLEARANCE DEAL (${pct}% OFF) — ${acctName}*\n\n${lines.join('\n')}\n\n⏳ Limited stock! Reply now on WhatsApp to reserve.`;
+    return `🔥 *SPECIAL STORE OFFER (${pct}% OFF) — ${acctName}*\n\n${lines.join('\n')}\n\n⏳ Limited stock! Reply on WhatsApp to reserve yours.`;
   }
 
   function refreshClearancePreview(acct, candidateItems) {
@@ -5519,7 +5534,10 @@
     if (!list) return;
     list.innerHTML = '';
     if (currentClearanceCandidates.length === 0) {
-      list.innerHTML = '<p class="muted-note" style="margin:6px;">No active items to build a clearance deal yet.</p>';
+      list.innerHTML =
+        currentLang === 'hi'
+          ? '<p class="muted-note" style="margin:6px;">ऑफ़र बनाने के लिए कोई वैध (नॉन-एक्सपायर्ड) आइटम उपलब्ध नहीं है। एक्सपायर हो चुके आइटम छूट सूची में नहीं आते।</p>'
+          : '<p class="muted-note" style="margin:6px;">No active non-expired items available for discount offers (expired items are excluded).</p>';
       $('clearanceMessageInput').value = '';
       return;
     }
@@ -5533,7 +5551,7 @@
       row.innerHTML = `
         <span class="clearance-row-left">
           <input type="checkbox" ${checked ? 'checked' : ''} />
-          <span><strong>${escapeHtml(item.name)}</strong> (${formatReadableDate(item.expiryDate)})</span>
+          <span><strong>${escapeHtml(item.name)}</strong> (${item.qty || 1} qty • till ${formatReadableDate(item.expiryDate)})</span>
         </span>
         <span class="clearance-row-price">${mrp > 0 ? `₹${mrp} → ₹${offer}` : `${clearanceDiscountPct}% OFF`}</span>
       `;
@@ -5550,19 +5568,16 @@
   function openClearanceModal(preselectItemId = null) {
     const acct = getActiveAccount();
     if (!acct) return;
-    const soonItems = acct.items
-      .map((item) => ({ item, st: getItemStatus(item) }))
-      .filter(({ st }) => st.key === 'soon')
-      .sort((a, b) => a.st.left - b.st.left)
-      .map(({ item }) => item);
-
-    currentClearanceCandidates =
-      soonItems.length > 0
-        ? soonItems
-        : [...acct.items].sort((a, b) => String(a.expiryDate).localeCompare(String(b.expiryDate))).slice(0, 12);
+    currentClearanceCandidates = getDiscountCandidateItems(acct);
+    if (preselectItemId && !currentClearanceCandidates.some((i) => i.id === preselectItemId)) {
+      const directItem = acct.items.find((i) => i.id === preselectItemId);
+      if (directItem && getItemStatus(directItem).key !== 'expired') {
+        currentClearanceCandidates.unshift(directItem);
+      }
+    }
 
     clearanceSelectedIds = new Set(
-      preselectItemId
+      preselectItemId && currentClearanceCandidates.some((i) => i.id === preselectItemId)
         ? [preselectItemId]
         : currentClearanceCandidates.slice(0, 8).map((i) => i.id)
     );
