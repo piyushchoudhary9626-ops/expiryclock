@@ -771,12 +771,15 @@
     const finishLabel = currentLang === 'hi'
       ? (shop ? 'बिक गया' : 'इस्तेमाल हुआ')
       : (shop ? 'Mark Sold' : 'Mark Finished');
-    const waLabel = currentLang === 'hi'
-      ? (canOfferDiscount ? '🏷️ ऑफ़र' : 'शेयर')
-      : (canOfferDiscount ? '🏷️ Offer' : 'Share');
-    const editLabel = currentLang === 'hi' ? 'बदलें' : 'Edit';
-    const stickerLabel = currentLang === 'hi' ? 'स्टिकर' : 'Sticker';
-    const deleteLabel = currentLang === 'hi' ? 'हटाएं' : 'Delete';
+    const waLabel = canOfferDiscount
+      ? (currentLang === 'hi' ? '🏷️ ऑफ़र' : '🏷️ Offer')
+      : '💬';
+    const waTitle = canOfferDiscount
+      ? (currentLang === 'hi' ? 'डिस्काउंट ऑफ़र शेयर करें' : 'Create & share discount offer')
+      : (currentLang === 'hi' ? 'WhatsApp पर शेयर करें' : 'Share on WhatsApp');
+    const editLabel = currentLang === 'hi' ? '✏️ बदलें' : '✏️ Edit';
+    const stickerTitle = currentLang === 'hi' ? 'QR स्टिकर बनाएं' : 'Create QR Sticker';
+    const deleteTitle = currentLang === 'hi' ? 'आइटम हटाएं' : 'Delete item';
     const catIcon = CATEGORY_ICONS[item.category] || '📦';
     const barColor = st.key === 'expired' ? 'var(--danger)' : st.key === 'soon' ? 'var(--warn)' : 'var(--ok)';
     const barPct = st.left <= 0 ? 100 : Math.max(10, Math.min(100, Math.round((st.left / 30) * 100)));
@@ -810,9 +813,9 @@
       <div class="item-actions">
         <button type="button" class="btn btn-sm btn-finish" data-action="finish">${finishLabel}</button>
         <button type="button" class="btn btn-sm btn-outline" data-action="edit">${editLabel}</button>
-        <button type="button" class="btn btn-sm btn-outline" data-action="sticker">${stickerLabel}</button>
-        <button type="button" class="btn btn-sm btn-outline" data-action="whatsapp">${waLabel}</button>
-        <button type="button" class="btn btn-sm btn-danger-outline" data-action="delete">${deleteLabel}</button>
+        <button type="button" class="btn btn-sm btn-outline btn-icon-chip" data-action="sticker" title="${stickerTitle}" aria-label="${stickerTitle}">🏷️</button>
+        <button type="button" class="btn btn-sm btn-outline${canOfferDiscount ? '' : ' btn-icon-chip'}" data-action="whatsapp" title="${waTitle}" aria-label="${waTitle}">${waLabel}</button>
+        <button type="button" class="btn btn-sm btn-danger-outline btn-icon-chip" data-action="delete" title="${deleteTitle}" aria-label="${deleteTitle}">🗑️</button>
       </div>
     `;
 
@@ -3056,12 +3059,53 @@
     return '\uFEFF' + lines.join('\n');
   }
 
-  function downloadFilteredExcelLocal() {
+  async function downloadFilteredExcelLocal() {
     const payload = prepareFilteredExcelPayload();
     if (!payload) return;
-    downloadFile(payload.filename, payload.bytes, payload.mime);
+    const result = await downloadFile(payload.filename, payload.bytes, payload.mime);
+    if (result === 'cancelled') return;
+
+    if (result === 'needs_fallback') {
+      const btn = $('btnShareExcel');
+      const notice = $('waShareNotice');
+      const orig = btn ? btn.textContent : '';
+      if (cloudEnabled() && window.ShelfGuardCloud?.uploadReportXlsx) {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = currentLang === 'hi' ? '⏳ Excel तैयार हो रही है...' : '⏳ Preparing Excel file...';
+        }
+        try {
+          const up = await window.ShelfGuardCloud.uploadReportXlsx(payload.filename, payload.bytes);
+          if (up.ok && up.publicUrl) {
+            if (notice) {
+              notice.innerHTML = `${currentLang === 'hi' ? 'फ़ोन APK में डाउनलोड लिंक:' : 'Tap to open/download Excel:'} <a href="${up.publicUrl}" target="_blank" rel="noopener">${escapeHtml(payload.filename)}</a>`;
+              notice.classList.remove('hidden');
+            }
+            window.open(up.publicUrl, '_system');
+            showToast(currentLang === 'hi' ? 'Excel लिंक खुल रहा है!' : 'Opening Excel download link...');
+            return;
+          }
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = orig;
+          }
+        }
+      }
+      showToast(currentLang === 'hi'
+        ? 'पुराने APK में Share WhatsApp बटन या नया APK अपडेट इस्तेमाल करें।'
+        : 'Use WhatsApp Share below or update APK for direct Downloads.');
+      return;
+    }
+
     closeModal('shareListModal');
-    showToast(`Downloaded ${payload.filename} (${payload.sheetCount} sheets) locally!`);
+    showToast(
+      result === 'native'
+        ? `Saved ${payload.filename} to Downloads/ShelfGuard!`
+        : result === 'shared'
+          ? `Excel (.xlsx) ready to save or share!`
+          : `Downloaded ${payload.filename} (${payload.sheetCount} sheets)!`
+    );
   }
 
   async function shareExcelOnWhatsapp() {
@@ -3205,69 +3249,157 @@
     target.innerHTML = buildDeterministicCodeSvg(payload);
   }
 
-  function downloadStickerPng() {
-    const title = $('stkName').value.trim();
-    if (!title) {
+  function resetStickerSavedPreview() {
+    if ($('stkSavedImgWrap')) $('stkSavedImgWrap').classList.add('hidden');
+    if ($('stkSavedImg')) $('stkSavedImg').removeAttribute('src');
+  }
+
+  function renderStickerPngData() {
+    return new Promise((resolve, reject) => {
+      const title = $('stkName').value.trim();
+      if (!title) {
+        reject(new Error('EMPTY_NAME'));
+        return;
+      }
+      const cat = $('stkCategory').value.trim() || 'Groceries';
+      const days = Math.max(1, Number($('stkDays').value) || 30);
+      const price = $('stkPrice').value.trim();
+      const svg = $('stkCodeGraphic').querySelector('svg');
+      if (!svg) {
+        reject(new Error('NO_SVG'));
+        return;
+      }
+
+      const svgData = new XMLSerializer().serializeToString(svg);
+      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgData)}`;
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 440;
+        canvas.height = 500;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+
+        ctx.fillStyle = '#0f766e';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SHELFGUARD QR STICKER', canvas.width / 2, 48);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText(title.slice(0, 26), canvas.width / 2, 86);
+
+        const qrSize = 260;
+        ctx.drawImage(img, (canvas.width - qrSize) / 2, 110, qrSize, qrSize);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 18px sans-serif';
+        ctx.fillText(`${cat} • +${days} Days${price ? ` • Rs.${price}` : ''}`, canvas.width / 2, 412);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 14px sans-serif';
+        ctx.fillText('Scan with ShelfGuard to auto-fill & track expiry', canvas.width / 2, 452);
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const filename = `sticker-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'label'}.png`;
+        canvas.toBlob(
+          (blob) => resolve({ title, filename, dataUrl, blob }),
+          'image/png'
+        );
+      };
+      img.onerror = () => reject(new Error('SVG_RENDER_ERR'));
+      img.src = svgUrl;
+    });
+  }
+
+  function showStickerSavedImageFallback(dataUrl) {
+    if ($('stkSavedImg') && $('stkSavedImgWrap')) {
+      $('stkSavedImg').src = dataUrl;
+      $('stkSavedImgWrap').classList.remove('hidden');
+    }
+    if ($('stkSavedImgHint')) {
+      $('stkSavedImgHint').textContent = currentLang === 'hi'
+        ? 'फ़ोन में सेव या प्रिंट करने के लिए इमेज को दबाकर रखें (Long press)।'
+        : 'Long-press the sticker image above to Save or Share on phone.';
+    }
+  }
+
+  async function downloadStickerPng() {
+    if (!$('stkName').value.trim()) {
       showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
       $('stkName').focus();
       return;
     }
-    const cat = $('stkCategory').value.trim() || 'Groceries';
-    const days = Number($('stkDays').value || 30);
-    const price = $('stkPrice').value.trim();
-    const svg = $('stkCodeGraphic').querySelector('svg');
-    if (!svg) {
-      showToast('Sticker graphic not ready.');
+    try {
+      const { filename, dataUrl, blob } = await renderStickerPngData();
+      showStickerSavedImageFallback(dataUrl);
+
+      if (window.ShelfGuardAndroid?.saveBase64File) {
+        const ok = window.ShelfGuardAndroid.saveBase64File(filename, 'image/png', dataUrl);
+        if (ok) {
+          showToast(currentLang === 'hi' ? 'स्टिकर इमेज Downloads में सेव हो गई!' : 'Sticker PNG saved to Downloads!');
+          return;
+        }
+      }
+
+      const result = blob ? await downloadFile(filename, blob, 'image/png') : 'needs_fallback';
+      if (result === 'cancelled') return;
+      if (result === 'shared') {
+        showToast(currentLang === 'hi' ? 'स्टिकर शेयर/सेव शीट खुल गई!' : 'Choose Save Image or Share on your phone!');
+        return;
+      }
+      if (result === 'downloaded') {
+        showToast('Sticker PNG downloaded! Ready to print or share.');
+        return;
+      }
+      showToast(currentLang === 'hi'
+        ? 'नीचे बनी स्टिकर इमेज को दबाकर Save Image करें!'
+        : 'Sticker image ready below — long-press to Save Image!');
+    } catch {
+      showToast('Could not generate sticker PNG — check Item Name & try again.');
+    }
+  }
+
+  async function handlePrintSticker() {
+    if (!$('stkName').value.trim()) {
+      showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
+      $('stkName').focus();
+      return;
+    }
+    if (window.ShelfGuardAndroid?.printCurrentPage) {
+      window.ShelfGuardAndroid.printCurrentPage();
       return;
     }
 
-    const svgData = new XMLSerializer().serializeToString(svg);
-    const svgUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' }));
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 440;
-      canvas.height = 500;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const isCapacitorNative = Boolean(window.Capacitor?.isNativePlatform?.());
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+    if (isCapacitorNative || isMobile) {
+      try {
+        const { filename, dataUrl, blob } = await renderStickerPngData();
+        showStickerSavedImageFallback(dataUrl);
+        const pngFile = blob ? new File([blob], filename, { type: 'image/png' }) : null;
+        if (pngFile && navigator.share && navigator.canShare && navigator.canShare({ files: [pngFile] })) {
+          await navigator.share({ title: filename, files: [pngFile] });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
 
-      ctx.fillStyle = '#0f766e';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('SHELFGUARD QR STICKER', canvas.width / 2, 48);
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillText(title.slice(0, 26), canvas.width / 2, 86);
-
-      const qrSize = 260;
-      ctx.drawImage(img, (canvas.width - qrSize) / 2, 110, qrSize, qrSize);
-
-      ctx.fillStyle = '#475569';
-      ctx.font = '600 18px sans-serif';
-      ctx.fillText(`${cat} • +${days} Days${price ? ` • Rs.${price}` : ''}`, canvas.width / 2, 412);
-
-      ctx.fillStyle = '#64748b';
-      ctx.font = '500 14px sans-serif';
-      ctx.fillText('Scan with ShelfGuard to auto-fill & track expiry', canvas.width / 2, 452);
-
-      URL.revokeObjectURL(svgUrl);
-      const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = `sticker-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
-      a.click();
-      showToast('Sticker PNG downloaded! Ready to print or share.');
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(svgUrl);
-      showToast('Could not export PNG in this browser — use Print Sticker.');
-    };
-    img.src = svgUrl;
+    if (isCapacitorNative) {
+      showToast(currentLang === 'hi'
+        ? 'नीचे बनी इमेज को Save करें, या Print के लिए नया APK इंस्टॉल करें।'
+        : 'Image ready below — or update APK for direct Android Print.');
+      return;
+    }
+    window.print();
   }
 
   function buildDeterministicCodeSvg(text) {
@@ -3291,6 +3423,7 @@
     $('stkCategory').value = 'Groceries';
     $('stkDays').value = '';
     $('stkPrice').value = '';
+    resetStickerSavedPreview();
     renderStickerGraphic();
     openModal('stickerModal');
     setTimeout(() => $('stkName').focus(), 60);
@@ -3301,6 +3434,7 @@
     $('stkCategory').value = item.category;
     $('stkDays').value = Math.max(1, daysUntil(item.expiryDate));
     $('stkPrice').value = item.price || '';
+    resetStickerSavedPreview();
     renderStickerGraphic();
     openModal('stickerModal');
   }
@@ -4061,14 +4195,58 @@
   }
 
   // ---------- Export / Import ----------
-  function downloadFile(filename, content, type) {
-    const blob = new Blob([content], { type });
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('READ_ERR'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function downloadFile(filename, content, type) {
+    const blob = content instanceof Blob ? content : new Blob([content], { type });
+
+    if (window.ShelfGuardAndroid?.saveBase64File) {
+      try {
+        const b64 = await blobToBase64(blob);
+        if (window.ShelfGuardAndroid.saveBase64File(filename, type, b64)) {
+          return 'native';
+        }
+      } catch {
+        // Fall through to web download
+      }
+    }
+
+    const isCapacitorNative = Boolean(window.Capacitor?.isNativePlatform?.());
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+
+    if (isMobile && navigator.share && navigator.canShare) {
+      try {
+        const shareFile = new File([blob], filename, { type });
+        if (navigator.canShare({ files: [shareFile] })) {
+          await navigator.share({ title: filename, files: [shareFile] });
+          return 'shared';
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return 'cancelled';
+      }
+    }
+
+    if (isCapacitorNative) {
+      return 'needs_fallback';
+    }
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return 'downloaded';
   }
 
   function exportCsv() {
@@ -4659,7 +4837,10 @@
     // Sticker Inputs
     ['stkName', 'stkCategory', 'stkDays', 'stkPrice'].forEach((id) => {
       const ev = id === 'stkCategory' ? 'change' : 'input';
-      $(id).addEventListener(ev, renderStickerGraphic);
+      $(id).addEventListener(ev, () => {
+        resetStickerSavedPreview();
+        renderStickerGraphic();
+      });
     });
     $('btnCopyStickerCode').addEventListener('click', async () => {
       if (!$('stkName').value.trim()) {
@@ -4675,14 +4856,7 @@
       }
     });
     $('btnDownloadStickerPng').addEventListener('click', downloadStickerPng);
-    $('btnPrintSticker').addEventListener('click', () => {
-      if (!$('stkName').value.trim()) {
-        showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
-        $('stkName').focus();
-        return;
-      }
-      window.print();
-    });
+    $('btnPrintSticker').addEventListener('click', handlePrintSticker);
 
     // Settings
     $('settingsForm').addEventListener('submit', (e) => {
@@ -5571,13 +5745,12 @@
         currentLang === 'hi' ? '✕ सभी तारीखें दिखाएं' : '✕ Clear Date Filter';
     }
     if ($('weeklyCalendarSubtitle')) {
+      $('weeklyCalendarSubtitle').classList.toggle('hidden', !selectedCalendarDate);
       $('weeklyCalendarSubtitle').textContent = selectedCalendarDate
         ? (currentLang === 'hi'
             ? `📅 चुनी हुई तारीख: ${formatReadableDate(selectedCalendarDate)} (सिर्फ इसी दिन के आइटम दिख रहे हैं)`
-            : `📅 Filtered to ${formatReadableDate(selectedCalendarDate)} — tap "Clear Date Filter" to show all`)
-        : (currentLang === 'hi'
-            ? '📅 अगले 7 दिन की एक्सपायरी — उस दिन के आइटम देखने के लिए तारीख पर टैप करें'
-            : '📅 Next 7 Days Expiry — Tap any day below to filter items expiring on that date');
+            : `📅 Filtered to ${formatReadableDate(selectedCalendarDate)}`)
+        : '';
     }
 
     const grid = $('weeklyCalendarGrid');
@@ -5769,11 +5942,8 @@
   function updateDiscountRulesPreview() {
     const el = $('discountRulesLivePreview');
     if (!el) return;
-    const r = readDiscountRulesFromModal();
-    el.textContent =
-      currentLang === 'hi'
-        ? `नियम प्रीव्यू: >${r.highQtyMin} पीस पर ${r.highMaxDays} दिन पहले से • ${r.lowQtyMax}–${r.highQtyMin} पीस पर ${r.medMaxDays} दिन पहले से • <${r.lowQtyMax} पीस पर ${r.lowMaxDays} दिन पहले से • ${r.minDaysLeft} दिन से कम बचे पर ऑफ़र बंद • ग्राहक को एक्सपायरी से ${r.offerCutoffDays} दिन पहले तक की वैलिडिटी दिखेगी।`
-        : `Preview: >${r.highQtyMin} pcs shows ${r.highMaxDays}d before expiry • ${r.lowQtyMax}–${r.highQtyMin} pcs shows ${r.medMaxDays}d before • <${r.lowQtyMax} pcs shows ${r.lowMaxDays}d before • Hidden if <${r.minDaysLeft}d left • Offer closes ${r.offerCutoffDays}d before expiry.`;
+    el.textContent = '';
+    el.classList.add('hidden');
   }
 
   function openDiscountRulesModal(fromClearance = false) {
@@ -5929,8 +6099,8 @@
     if ($('clearanceRuleSummary')) {
       $('clearanceRuleSummary').innerHTML =
         currentLang === 'hi'
-          ? `नियम: <strong>&lt;${rules.lowQtyMax} qty</strong> (${rules.minDaysLeft}–${rules.lowMaxDays}d), <strong>${rules.lowQtyMax}–${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.medMaxDays}d), <strong>&gt;${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.highMaxDays}d). ऑफ़र एक्सपायरी से <strong>${rules.offerCutoffDays} दिन पहले</strong> बंद होगा।`
-          : `Rules: <strong>&lt;${rules.lowQtyMax} qty</strong> (${rules.minDaysLeft}–${rules.lowMaxDays}d), <strong>${rules.lowQtyMax}–${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.medMaxDays}d), <strong>&gt;${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.highMaxDays}d). Offer ends <strong>${rules.offerCutoffDays}d before expiry</strong>.`;
+          ? `नियम: <strong>${rules.lowQtyMax} तक पीस</strong> (${rules.minDaysLeft}–${rules.lowMaxDays} दिन), <strong>${rules.lowQtyMax}–${rules.highQtyMin} पीस</strong> (${rules.minDaysLeft}–${rules.medMaxDays} दिन), <strong>${rules.highQtyMin}+ पीस</strong> (${rules.minDaysLeft}–${rules.highMaxDays} दिन)। ऑफ़र एक्सपायरी से <strong>${rules.offerCutoffDays} दिन पहले</strong> बंद होगा।`
+          : `Rules: <strong>Up to ${rules.lowQtyMax} qty</strong> (${rules.minDaysLeft}–${rules.lowMaxDays}d), <strong>${rules.lowQtyMax}–${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.medMaxDays}d), <strong>${rules.highQtyMin}+ qty</strong> (${rules.minDaysLeft}–${rules.highMaxDays}d). Offer ends <strong>${rules.offerCutoffDays}d before expiry</strong>.`;
     }
     if (currentClearanceCandidates.length === 0) {
       const box = document.createElement('div');

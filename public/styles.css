@@ -445,27 +445,25 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Active Account Strip */
+/* Active Account Strip — minimal clean pill row */
 .account-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--primary);
-  border-radius: var(--radius);
-  padding: 11px 16px;
-  margin-bottom: 14px;
-  box-shadow: var(--shadow-sm);
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 2px 2px 6px;
+  margin-bottom: 6px;
+  box-shadow: none;
 }
 
 .account-strip-info {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .account-badge {
@@ -479,15 +477,13 @@ body {
 }
 
 .account-strip-text {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--muted);
+  display: none;
 }
 
 .wa-pill {
   background: #dcfce7;
   color: #166534;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
@@ -499,13 +495,13 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border: 1px solid #fde68a;
-  border-left: 5px solid var(--warn);
-  padding: 14px 18px;
-  border-radius: var(--radius);
-  margin-bottom: 16px;
+  border-left: 4px solid var(--warn);
+  padding: 10px 14px;
+  border-radius: 14px;
+  margin-bottom: 10px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -539,16 +535,16 @@ body {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .stat-card {
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 16px;
+  border-radius: 14px;
+  padding: 10px 13px;
   cursor: pointer;
   font-family: inherit;
   box-shadow: var(--shadow-sm);
@@ -595,9 +591,9 @@ body {
 
 .stat-value {
   display: block;
-  font-size: 1.7rem;
+  font-size: 1.45rem;
   font-weight: 800;
-  margin: 6px 0 2px;
+  margin: 4px 0 1px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -683,16 +679,21 @@ body {
 .action-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
-/* Search, Sort & Filter Tabs */
+/* Search, Sort & Filter Tabs — single calm container */
 .toolbar {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
 }
 
 .toolbar-top {
@@ -2187,19 +2188,20 @@ body {
   .brand-logo { width: 34px; height: 34px; border-radius: 10px; }
   .brand-title { font-size: 1.04rem; }
   .brand-sub { font-size: 0.72rem; }
-  .account-strip { padding: 8px 12px; margin-bottom: 10px; }
+  .account-strip { padding: 0 2px 4px; margin-bottom: 6px; }
   .account-strip-text { display: none; }
-  .wa-pill { font-size: 0.72rem; padding: 3px 8px; }
-  .reminder-banner { padding: 12px 14px; gap: 10px; margin-bottom: 12px; }
-  .reminder-actions { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
-  .stat-card { padding: 11px 12px; }
-  .stat-value { font-size: 1.35rem; }
+  .wa-pill { font-size: 0.71rem; padding: 3px 8px; }
+  .reminder-banner { padding: 9px 11px; gap: 8px; margin-bottom: 8px; }
+  .reminder-actions { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 6px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 8px; }
+  .stat-card { padding: 8px 10px; }
+  .stat-hint { display: none; }
+  .stat-value { font-size: 1.22rem; margin: 2px 0 0; }
   .form-grid { grid-template-columns: 1fr; }
-  .action-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  .action-bar .btn { padding: 10px 10px; font-size: 0.85rem; }
+  .action-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
+  .action-bar .btn { padding: 9px 10px; font-size: 0.84rem; }
   .action-bar #btnOpenExport { grid-column: 1 / -1; }
-  .toolbar { padding: 10px; gap: 8px; }
+  .toolbar { padding: 8px; gap: 7px; margin-bottom: 10px; }
   .toolbar-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .search-box { grid-column: 1 / -1; min-width: 0; }
   .sort-select { width: 100%; min-width: 0; font-size: 0.82rem; padding: 9px 10px; }
@@ -2220,12 +2222,21 @@ body {
 
 @media print {
   body * { visibility: hidden; }
+  #stickerModal,
+  #stickerModal .modal-card,
+  #stickerModal .modal-body {
+    overflow: visible !important;
+    max-height: none !important;
+    box-shadow: none !important;
+  }
   #printableSticker, #printableSticker * { visibility: visible; }
   #printableSticker {
     position: fixed;
     left: 20px;
     top: 20px;
+    background: #fff;
     border: 2px solid #000;
+    z-index: 99999;
   }
 }
 
@@ -2273,9 +2284,9 @@ body {
 .weekly-calendar-strip {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin-bottom: 14px;
+  border-radius: 14px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -2285,7 +2296,7 @@ body {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: 7px;
 }
 
 .month-pills {
@@ -2868,4 +2879,29 @@ html.theme-dark .btn-finish:hover { background: rgba(16, 185, 129, 0.3); }
   border: 1px dashed #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
+}
+
+.sticker-saved-image {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+}
+
+.sticker-saved-image img {
+  width: 220px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-icon-chip {
+  min-width: 34px;
+  padding: 5px 8px;
 }

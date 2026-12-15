@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=53" />
+  <link rel="stylesheet" href="./styles.css?v=54" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -243,7 +243,7 @@
           <span class="stat-icon">🌿</span>
         </div>
         <strong class="stat-value" id="statSafe">0</strong>
-        <span class="stat-hint" id="statSafeHint">&gt; 3 days left</span>
+        <span class="stat-hint" id="statSafeHint">3+ days left</span>
       </button>
       <button type="button" class="stat-card stat-saved" data-filter="history">
         <div class="stat-head">
@@ -280,7 +280,7 @@
           <button type="button" class="btn btn-sm btn-outline" id="btnOpenAnalytics">📅 Savings &amp; Calendar</button>
         </div>
       </div>
-      <p class="weekly-subtitle" id="weeklyCalendarSubtitle">📅 Next 7 Days Expiry — Tap a date below to see items expiring on that day</p>
+      <p class="weekly-subtitle hidden" id="weeklyCalendarSubtitle"></p>
       <div class="weekly-days-row" id="weeklyCalendarGrid"></div>
     </section>
 
@@ -635,6 +635,10 @@
           <button type="button" class="btn btn-outline" id="btnCopyStickerCode">📋 Copy Payload</button>
           <button type="button" class="btn btn-outline" id="btnDownloadStickerPng">⬇️ Save PNG</button>
           <button type="button" class="btn btn-primary" id="btnPrintSticker">🖨️ Print Sticker</button>
+        </div>
+        <div class="sticker-saved-image hidden" id="stkSavedImgWrap">
+          <img id="stkSavedImg" alt="ShelfGuard Sticker PNG" />
+          <small class="muted-note" id="stkSavedImgHint">Long press image to Save or Share on phone.</small>
         </div>
       </div>
     </div>
@@ -1006,7 +1010,7 @@
       <div class="modal-body export-modal-body">
         <div class="clearance-rule-top">
           <p class="muted-note" id="clearanceRuleSummary" style="margin:0;flex:1;">
-            Smart discount rules: <strong>&lt;5 qty</strong> (7–15d left), <strong>5–20 qty</strong> (7–30d left), <strong>&gt;20 qty</strong> (up to 2 months left). Offer ends <strong>3 days before expiry</strong> so buyers always get usable shelf life.
+            Smart discount rules: <strong>Up to 5 qty</strong> (7–15d left), <strong>5–20 qty</strong> (7–30d left), <strong>20+ qty</strong> (up to 62d left). Offer ends <strong>3 days before expiry</strong> so buyers always get usable shelf life.
           </p>
           <button type="button" class="btn btn-sm btn-outline" id="btnClearanceOpenRules">⚙️ Edit Rules</button>
         </div>
@@ -1154,7 +1158,7 @@
           </div>
         </div>
 
-        <div class="rule-preview-box" id="discountRulesLivePreview"></div>
+        <div class="rule-preview-box hidden" id="discountRulesLivePreview"></div>
 
         <div class="form-actions full">
           <button type="button" class="btn btn-outline btn-sm" id="btnResetDiscountRules">↺ Default Rules</button>
@@ -1192,8 +1196,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=53" defer></script>
-  <script src="./cloud.js?v=53" defer></script>
-  <script src="./app.js?v=53" defer></script>
+  <script src="./config.js?v=54" defer></script>
+  <script src="./cloud.js?v=54" defer></script>
+  <script src="./app.js?v=54" defer></script>
 </body>
 </html>
