@@ -771,15 +771,12 @@
     const finishLabel = currentLang === 'hi'
       ? (shop ? 'बिक गया' : 'इस्तेमाल हुआ')
       : (shop ? 'Mark Sold' : 'Mark Finished');
-    const waLabel = canOfferDiscount
-      ? (currentLang === 'hi' ? '🏷️ ऑफ़र' : '🏷️ Offer')
-      : '💬';
-    const waTitle = canOfferDiscount
-      ? (currentLang === 'hi' ? 'डिस्काउंट ऑफ़र शेयर करें' : 'Create & share discount offer')
-      : (currentLang === 'hi' ? 'WhatsApp पर शेयर करें' : 'Share on WhatsApp');
-    const editLabel = currentLang === 'hi' ? '✏️ बदलें' : '✏️ Edit';
-    const stickerTitle = currentLang === 'hi' ? 'QR स्टिकर बनाएं' : 'Create QR Sticker';
-    const deleteTitle = currentLang === 'hi' ? 'आइटम हटाएं' : 'Delete item';
+    const waLabel = currentLang === 'hi'
+      ? (canOfferDiscount ? '🏷️ ऑफ़र' : 'शेयर')
+      : (canOfferDiscount ? '🏷️ Offer' : 'Share');
+    const editLabel = currentLang === 'hi' ? 'बदलें' : 'Edit';
+    const stickerLabel = currentLang === 'hi' ? 'स्टिकर' : 'Sticker';
+    const deleteLabel = currentLang === 'hi' ? 'हटाएं' : 'Delete';
     const catIcon = CATEGORY_ICONS[item.category] || '📦';
     const barColor = st.key === 'expired' ? 'var(--danger)' : st.key === 'soon' ? 'var(--warn)' : 'var(--ok)';
     const barPct = st.left <= 0 ? 100 : Math.max(10, Math.min(100, Math.round((st.left / 30) * 100)));
@@ -813,9 +810,9 @@
       <div class="item-actions">
         <button type="button" class="btn btn-sm btn-finish" data-action="finish">${finishLabel}</button>
         <button type="button" class="btn btn-sm btn-outline" data-action="edit">${editLabel}</button>
-        <button type="button" class="btn btn-sm btn-outline btn-icon-chip" data-action="sticker" title="${stickerTitle}" aria-label="${stickerTitle}">🏷️</button>
-        <button type="button" class="btn btn-sm btn-outline${canOfferDiscount ? '' : ' btn-icon-chip'}" data-action="whatsapp" title="${waTitle}" aria-label="${waTitle}">${waLabel}</button>
-        <button type="button" class="btn btn-sm btn-danger-outline btn-icon-chip" data-action="delete" title="${deleteTitle}" aria-label="${deleteTitle}">🗑️</button>
+        <button type="button" class="btn btn-sm btn-outline" data-action="sticker">${stickerLabel}</button>
+        <button type="button" class="btn btn-sm btn-outline" data-action="whatsapp">${waLabel}</button>
+        <button type="button" class="btn btn-sm btn-danger-outline" data-action="delete">${deleteLabel}</button>
       </div>
     `;
 
@@ -3418,8 +3415,6 @@
       }
       return null;
     }
-    const shouldSave = explicitClick || Boolean($('stkAlsoSaveItem')?.checked);
-    if (!shouldSave) return null;
 
     const acct = getActiveAccount();
     if (!acct) return null;
@@ -3446,9 +3441,10 @@
       saveStore();
       render();
       if (explicitClick) {
+        closeModal('stickerModal');
         showToast(currentLang === 'hi'
-          ? `"${target.name}" अपडेट व QR से लिंक हो गया!`
-          : `"${target.name}" linked & updated with QR!`);
+          ? `"${target.name}" सेव व QR से लिंक हो गया!`
+          : `"${target.name}" saved & linked with QR!`);
       }
       return target;
     }
@@ -3475,9 +3471,10 @@
     render();
     runAutoExpiryEngine();
     if (explicitClick) {
+      closeModal('stickerModal');
       showToast(currentLang === 'hi'
         ? `"${newItem.name}" ऐप में सेव व QR से लिंक हो गया!`
-        : `"${newItem.name}" saved to app & linked to QR!`);
+        : `"${newItem.name}" saved to app & linked with QR!`);
     }
     return newItem;
   }
@@ -3580,14 +3577,8 @@
     $('stkCategory').value = 'Groceries';
     $('stkDays').value = '';
     $('stkPrice').value = '';
-    if ($('stkAlsoSaveItem')) $('stkAlsoSaveItem').checked = true;
-    if ($('stkAlsoSaveLabel')) {
-      $('stkAlsoSaveLabel').textContent = currentLang === 'hi'
-        ? 'इस आइटम को ऐप इन्वेंटरी में भी सेव करें (QR दोबारा स्कैन करने पर यही एडिट के लिए खुलेगा)'
-        : 'Also save this item to app inventory (scanning this QR later opens it to edit)';
-    }
     if ($('btnStickerSaveToApp')) {
-      $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 ऐप में सेव करें' : '💾 Save Entry & QR';
+      $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 सेव करें व बंद करें' : '💾 Save Entry & Close';
     }
     resetStickerSavedPreview();
     renderStickerGraphic();
@@ -3602,14 +3593,8 @@
     $('stkCategory').value = item.category;
     $('stkDays').value = Math.max(1, daysUntil(item.expiryDate));
     $('stkPrice').value = item.price || '';
-    if ($('stkAlsoSaveItem')) $('stkAlsoSaveItem').checked = true;
-    if ($('stkAlsoSaveLabel')) {
-      $('stkAlsoSaveLabel').textContent = currentLang === 'hi'
-        ? `इस QR को ऐप में "${item.name}" से लिंक रखें`
-        : `Link this QR to "${item.name}" in app inventory`;
-    }
     if ($('btnStickerSaveToApp')) {
-      $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 QR लिंक सेव करें' : '💾 Link QR to Item';
+      $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 लिंक सेव करें व बंद करें' : '💾 Save Link & Close';
     }
     resetStickerSavedPreview();
     renderStickerGraphic();
