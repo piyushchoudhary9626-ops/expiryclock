@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=54" />
+  <link rel="stylesheet" href="./styles.css?v=55" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -631,10 +631,15 @@
             <code id="stkPayloadText" class="stk-payload"></code>
           </div>
         </div>
+        <label class="sticker-save-opt" id="stkSaveOptRow">
+          <input type="checkbox" id="stkAlsoSaveItem" checked />
+          <span id="stkAlsoSaveLabel">Also save this item to my app inventory (scanning this QR later opens it to edit)</span>
+        </label>
         <div class="form-actions">
-          <button type="button" class="btn btn-outline" id="btnCopyStickerCode">📋 Copy Payload</button>
+          <button type="button" class="btn btn-primary" id="btnStickerSaveToApp">💾 Save Entry &amp; QR</button>
+          <button type="button" class="btn btn-outline" id="btnCopyStickerCode">📋 Copy Code</button>
           <button type="button" class="btn btn-outline" id="btnDownloadStickerPng">⬇️ Save PNG</button>
-          <button type="button" class="btn btn-primary" id="btnPrintSticker">🖨️ Print Sticker</button>
+          <button type="button" class="btn btn-secondary" id="btnPrintSticker">🖨️ Print Sticker</button>
         </div>
         <div class="sticker-saved-image hidden" id="stkSavedImgWrap">
           <img id="stkSavedImg" alt="ShelfGuard Sticker PNG" />
@@ -1187,6 +1192,24 @@
     </div>
   </div>
 
+  <!-- Duplicate QR / Existing Product Match Modal -->
+  <div class="modal hidden" id="scanMatchModal" role="dialog" aria-modal="true" aria-labelledby="scanMatchTitle">
+    <div class="modal-card modal-card-narrow confirm-sold-card">
+      <div class="modal-header">
+        <h2 id="scanMatchTitle">🔍 Existing Entry Found</h2>
+        <button type="button" class="close-btn" data-close="scanMatchModal">&times;</button>
+      </div>
+      <div class="modal-body confirm-sold-body">
+        <p id="scanMatchMessage" class="confirm-sold-msg"></p>
+        <div id="scanMatchCard" class="scan-match-card"></div>
+        <div class="share-options-grid">
+          <button type="button" class="btn btn-primary full-btn" id="btnScanMatchEdit">✏️ Open &amp; Edit Existing Entry</button>
+          <button type="button" class="btn btn-outline full-btn" id="btnScanMatchNew">➕ Add Separate New Entry</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast with Undo -->
   <div class="toast hidden" id="toast">
     <span id="toastMessage">Saved!</span>
@@ -1196,8 +1219,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=54" defer></script>
-  <script src="./cloud.js?v=54" defer></script>
-  <script src="./app.js?v=54" defer></script>
+  <script src="./config.js?v=55" defer></script>
+  <script src="./cloud.js?v=55" defer></script>
+  <script src="./app.js?v=55" defer></script>
 </body>
 </html>

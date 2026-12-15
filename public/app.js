@@ -879,7 +879,7 @@
     const item = acct.items.find((i) => i.id === id);
     if (!item) return;
 
-    const shop = isShop(acct);
+    const shop = isShopAccount();
     const qty = Number(item.qty || 1);
     const totalPrice = Number(item.price || 0) * qty;
     const catIcon = CATEGORY_ICONS[item.category] || '📦';
@@ -1357,12 +1357,75 @@
   }
 
   // ---------- QR / Barcode Parsing & Scanning ----------
+  let pendingScanMatch = null;
+
+  function findExistingActiveMatch(acct, rawCode, lookupCode = '', sgMeta = null) {
+    if (!acct || !Array.isArray(acct.items)) return null;
+    const cleanRaw = String(rawCode || '').trim();
+    const cleanLookup = String(lookupCode || '').trim();
+    const exact = acct.items.find(
+      (i) =>
+        (cleanRaw && (i.code === cleanRaw || i.stickerCode === cleanRaw)) ||
+        (cleanLookup && (i.code === cleanLookup || i.stickerCode === cleanLookup))
+    );
+    if (exact) return exact;
+
+    if (sgMeta && cleanRaw.startsWith('SG|') && sgMeta.name) {
+      const targetName = sgMeta.name.trim().toLowerCase();
+      const targetCat = String(sgMeta.category || '').trim().toLowerCase();
+      return (
+        acct.items.find((i) => {
+          const hasQr = Boolean(
+            (i.stickerCode && i.stickerCode.startsWith('SG|')) ||
+            (i.code && i.code.startsWith('SG|'))
+          );
+          if (!hasQr) return false;
+          return (
+            String(i.name || '').trim().toLowerCase() === targetName &&
+            (!targetCat || String(i.category || '').trim().toLowerCase() === targetCat)
+          );
+        }) || null
+      );
+    }
+    return null;
+  }
+
+  function openScanDuplicatePrompt(matchedItem, newPrefill, fallbackToast = '') {
+    pendingScanMatch = { existing: matchedItem, newPrefill, fallbackToast };
+    const hi = currentLang === 'hi';
+    const st = getItemStatus(matchedItem);
+    const catIcon = CATEGORY_ICONS[matchedItem.category] || '📦';
+    const qty = Number(matchedItem.qty || 1);
+    const totalPrice = Number(matchedItem.price || 0) * qty;
+
+    $('scanMatchTitle').textContent = hi ? '🔍 यह प्रोडक्ट पहले से ऐप में है' : '🔍 Existing Entry Found';
+    $('scanMatchMessage').textContent = hi
+      ? 'इस QR / बारकोड की एंट्री पहले से आपके ऐप में मौजूद है। नई एंट्री बनाने की जगह आप इसी को खोलकर एडिट कर सकते हैं:'
+      : 'This QR / barcode matches an item already in your list. Open and edit the existing entry instead of creating a duplicate:';
+    $('btnScanMatchEdit').textContent = hi ? '✏️ पुरानी एंट्री खोलें व एडिट करें' : '✏️ Open & Edit Existing Entry';
+    $('btnScanMatchNew').textContent = hi ? '➕ फिर भी नई एंट्री बनाएं' : '➕ Add Separate New Entry';
+
+    $('scanMatchCard').innerHTML = `
+      <strong>${catIcon} ${escapeHtml(matchedItem.name)}</strong>
+      <div class="scan-match-meta">
+        <span>${escapeHtml(matchedItem.category || 'Other')}</span>
+        <span>${hi ? 'मात्रा' : 'Qty'}: ${qty}</span>
+        ${totalPrice > 0 ? `<span>₹${totalPrice}</span>` : ''}
+        <span>Exp: ${escapeHtml(formatReadableDate(matchedItem.expiryDate))}</span>
+        <span>• ${escapeHtml(st.label)}</span>
+      </div>
+    `;
+    openModal('scanMatchModal');
+  }
+
   async function handleDecodedPayload(rawText) {
     const code = String(rawText || '').trim();
     if (!code) return;
 
     stopCamera();
     closeModal('scannerModal');
+
+    const acct = getActiveAccount();
 
     if (code.startsWith('SG|')) {
       const parts = code.split('|');
@@ -1371,15 +1434,22 @@
       const days = Number(parts[3] || 7);
       const qty = Number(parts[4] || 1);
       const price = parts[5] !== undefined && parts[5] !== '' ? Number(parts[5]) : '';
-      openItemModal({
+      const newPrefill = {
         code,
+        stickerCode: code,
         name,
         category,
         expiryDate: formatDateInput(addDays(todayLocal(), days)),
         fromScanExpiry: true,
         qty,
         price,
-      });
+      };
+      const matched = findExistingActiveMatch(acct, code, '', { name, category });
+      if (matched) {
+        openScanDuplicatePrompt(matched, newPrefill, `QR scanned: ${name} auto-filled!`);
+        return;
+      }
+      openItemModal(newPrefill);
       showToast(`QR scanned: ${name} auto-filled!`);
       return;
     }
@@ -1390,16 +1460,6 @@
       parsed.gtin && parsed.gtin.startsWith('0') && parsed.gtin.length === 14
         ? parsed.gtin.slice(1)
         : parsed.gtin || code;
-
-    const acct = getActiveAccount();
-    const existing = acct.items.find(
-      (i) => !scannedExp && i.code && (i.code === code || i.code === lookupCode)
-    );
-    if (existing) {
-      openItemModal(existing);
-      showToast(`"${existing.name}" is already in your active list.`);
-      return;
-    }
 
     const historyMatch = [...(acct.items || []), ...(acct.history || [])].find(
       (i) => i.code && (i.code === code || i.code === lookupCode || (parsed.gtin && i.code === parsed.gtin))
@@ -1455,7 +1515,7 @@
       toastMsg = 'Code scanned! Enter product name and expiry date.';
     }
 
-    openItemModal({
+    const newPrefill = {
       code: displayCode,
       name: resolvedName,
       category: resolvedCategory,
@@ -1467,7 +1527,15 @@
       qty: resolvedQty,
       price: resolvedPrice,
       notes: parsed.notes || '',
-    });
+    };
+
+    const existing = findExistingActiveMatch(acct, code, lookupCode);
+    if (existing) {
+      openScanDuplicatePrompt(existing, newPrefill, toastMsg);
+      return;
+    }
+
+    openItemModal(newPrefill);
     showToast(toastMsg);
   }
 
@@ -3329,12 +3397,98 @@
     }
   }
 
+  let stickerLinkedItemId = null;
+  let stickerCreatedFromModal = false;
+
+  function getCurrentStickerSpec() {
+    const name = $('stkName').value.trim();
+    const category = $('stkCategory').value.trim() || 'Groceries';
+    const days = Math.max(1, Number($('stkDays').value) || 30);
+    const price = $('stkPrice').value.trim();
+    const payload = name ? `SG|${name}|${category}|${days}|1|${price}` : '';
+    return { name, category, days, price, payload };
+  }
+
+  function saveStickerItemToInventory({ explicitClick = false } = {}) {
+    const spec = getCurrentStickerSpec();
+    if (!spec.name) {
+      if (explicitClick) {
+        showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
+        $('stkName').focus();
+      }
+      return null;
+    }
+    const shouldSave = explicitClick || Boolean($('stkAlsoSaveItem')?.checked);
+    if (!shouldSave) return null;
+
+    const acct = getActiveAccount();
+    if (!acct) return null;
+
+    const expiryDate = formatDateInput(addDays(todayLocal(), spec.days));
+    let target = stickerLinkedItemId ? acct.items.find((i) => i.id === stickerLinkedItemId) : null;
+
+    if (!target) {
+      target = findExistingActiveMatch(acct, spec.payload, '', { name: spec.name, category: spec.category });
+      if (target) {
+        stickerLinkedItemId = target.id;
+      }
+    }
+
+    if (target) {
+      target.stickerCode = spec.payload;
+      if (!target.code || target.code.startsWith('SG|')) target.code = spec.payload;
+      if (stickerCreatedFromModal) {
+        target.name = spec.name;
+        target.category = spec.category;
+        target.expiryDate = expiryDate;
+        target.price = spec.price !== '' ? Number(spec.price) : '';
+      }
+      saveStore();
+      render();
+      if (explicitClick) {
+        showToast(currentLang === 'hi'
+          ? `"${target.name}" अपडेट व QR से लिंक हो गया!`
+          : `"${target.name}" linked & updated with QR!`);
+      }
+      return target;
+    }
+
+    const newItem = {
+      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+      createdAt: Date.now(),
+      code: spec.payload,
+      stickerCode: spec.payload,
+      name: spec.name,
+      category: spec.category,
+      expiryDate,
+      qty: 1,
+      price: spec.price !== '' ? Number(spec.price) : '',
+      remindDays: acct.defaultReminderDays || (isShopAccount() ? 15 : 3),
+      batch: '',
+      rack: '',
+      notes: '',
+    };
+    acct.items.unshift(newItem);
+    stickerLinkedItemId = newItem.id;
+    stickerCreatedFromModal = true;
+    saveStore();
+    render();
+    runAutoExpiryEngine();
+    if (explicitClick) {
+      showToast(currentLang === 'hi'
+        ? `"${newItem.name}" ऐप में सेव व QR से लिंक हो गया!`
+        : `"${newItem.name}" saved to app & linked to QR!`);
+    }
+    return newItem;
+  }
+
   async function downloadStickerPng() {
     if (!$('stkName').value.trim()) {
       showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
       $('stkName').focus();
       return;
     }
+    saveStickerItemToInventory({ explicitClick: false });
     try {
       const { filename, dataUrl, blob } = await renderStickerPngData();
       showStickerSavedImageFallback(dataUrl);
@@ -3371,6 +3525,7 @@
       $('stkName').focus();
       return;
     }
+    saveStickerItemToInventory({ explicitClick: false });
     if (window.ShelfGuardAndroid?.printCurrentPage) {
       window.ShelfGuardAndroid.printCurrentPage();
       return;
@@ -3419,10 +3574,21 @@
   }
 
   function openBlankStickerModal() {
+    stickerLinkedItemId = null;
+    stickerCreatedFromModal = false;
     $('stkName').value = '';
     $('stkCategory').value = 'Groceries';
     $('stkDays').value = '';
     $('stkPrice').value = '';
+    if ($('stkAlsoSaveItem')) $('stkAlsoSaveItem').checked = true;
+    if ($('stkAlsoSaveLabel')) {
+      $('stkAlsoSaveLabel').textContent = currentLang === 'hi'
+        ? 'इस आइटम को ऐप इन्वेंटरी में भी सेव करें (QR दोबारा स्कैन करने पर यही एडिट के लिए खुलेगा)'
+        : 'Also save this item to app inventory (scanning this QR later opens it to edit)';
+    }
+    if ($('btnStickerSaveToApp')) {
+      $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 ऐप में सेव करें' : '💾 Save Entry & QR';
+    }
     resetStickerSavedPreview();
     renderStickerGraphic();
     openModal('stickerModal');
@@ -3430,10 +3596,21 @@
   }
 
   function openStickerForItem(item) {
+    stickerLinkedItemId = item.id;
+    stickerCreatedFromModal = false;
     $('stkName').value = item.name;
     $('stkCategory').value = item.category;
     $('stkDays').value = Math.max(1, daysUntil(item.expiryDate));
     $('stkPrice').value = item.price || '';
+    if ($('stkAlsoSaveItem')) $('stkAlsoSaveItem').checked = true;
+    if ($('stkAlsoSaveLabel')) {
+      $('stkAlsoSaveLabel').textContent = currentLang === 'hi'
+        ? `इस QR को ऐप में "${item.name}" से लिंक रखें`
+        : `Link this QR to "${item.name}" in app inventory`;
+    }
+    if ($('btnStickerSaveToApp')) {
+      $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 QR लिंक सेव करें' : '💾 Link QR to Item';
+    }
     resetStickerSavedPreview();
     renderStickerGraphic();
     openModal('stickerModal');
@@ -4765,6 +4942,9 @@
         id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
         createdAt: existing?.createdAt || Date.now(),
         code: $('fieldCode').value.trim(),
+        stickerCode: $('fieldCode').value.trim().startsWith('SG|')
+          ? $('fieldCode').value.trim()
+          : (existing?.stickerCode || ''),
         name: $('fieldName').value.trim(),
         category: $('fieldCategory').value,
         expiryDate: $('fieldExpiry').value,
@@ -4834,6 +5014,32 @@
       markFinished(id, outcome);
     });
 
+    $('btnScanMatchEdit').addEventListener('click', () => {
+      const ctx = pendingScanMatch;
+      pendingScanMatch = null;
+      closeModal('scanMatchModal');
+      if (ctx?.existing) {
+        openItemModal(ctx.existing);
+        showToast(
+          currentLang === 'hi'
+            ? `"${ctx.existing.name}" एडिट के लिए खुल गया है`
+            : `Editing existing entry: "${ctx.existing.name}"`
+        );
+      }
+    });
+
+    $('btnScanMatchNew').addEventListener('click', () => {
+      const ctx = pendingScanMatch;
+      pendingScanMatch = null;
+      closeModal('scanMatchModal');
+      if (ctx?.newPrefill) {
+        openItemModal(ctx.newPrefill);
+        if (ctx.fallbackToast) showToast(ctx.fallbackToast);
+      }
+    });
+
+    $('btnStickerSaveToApp').addEventListener('click', () => saveStickerItemToInventory({ explicitClick: true }));
+
     // Sticker Inputs
     ['stkName', 'stkCategory', 'stkDays', 'stkPrice'].forEach((id) => {
       const ev = id === 'stkCategory' ? 'change' : 'input';
@@ -4848,6 +5054,7 @@
         $('stkName').focus();
         return;
       }
+      saveStickerItemToInventory({ explicitClick: false });
       try {
         await navigator.clipboard.writeText($('stkPayloadText').textContent);
         showToast('QR payload copied!');
