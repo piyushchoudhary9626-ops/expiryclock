@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=58" />
+  <link rel="stylesheet" href="./styles.css?v=59" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -545,9 +545,9 @@
         </div>
 
         <div class="form-group">
-          <label for="fieldQty">Quantity &amp; Unit</label>
+          <label for="fieldQty">Quantity &amp; Unit *</label>
           <div class="qty-unit-row">
-            <input type="number" id="fieldQty" min="0.01" step="any" value="1" />
+            <input type="number" id="fieldQty" min="0.01" step="any" required value="1" />
             <select id="fieldUnit" aria-label="Unit">
               <option value="pcs">pcs</option>
               <option value="kg">kg</option>
@@ -561,8 +561,8 @@
         </div>
 
         <div class="form-group">
-          <label for="fieldPrice">Unit Price (₹)</label>
-          <input type="number" id="fieldPrice" min="0" step="1" placeholder="e.g. 50" />
+          <label for="fieldPrice">Unit Price (₹) *</label>
+          <input type="number" id="fieldPrice" min="0.01" step="any" required placeholder="e.g. 50" />
         </div>
 
         <div class="form-group">
@@ -605,8 +605,8 @@
         <p class="muted-note">Print and attach a scannable label to containers, medicine boxes, or shop shelves. Scanning it auto-fills item details in ShelfGuard.</p>
         <div class="form-grid">
           <div class="form-group">
-            <label for="stkName">Item Name</label>
-            <input type="text" id="stkName" value="" placeholder="e.g. Milk, Spice Jar, Syrup" autocomplete="off" />
+            <label for="stkName">Item Name *</label>
+            <input type="text" id="stkName" value="" placeholder="e.g. Milk, Spice Jar, Atta" autocomplete="off" />
           </div>
           <div class="form-group">
             <label for="stkCategory">Category</label>
@@ -622,17 +622,17 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="stkExpiryDate">Expiry Date (Optional)</label>
+            <label for="stkExpiryDate">Expiry Date *</label>
             <input type="date" id="stkExpiryDate" value="" />
           </div>
           <div class="form-group">
-            <label for="stkDays">Or Days</label>
+            <label for="stkDays">Or Days *</label>
             <input type="number" id="stkDays" value="" placeholder="e.g. 30" min="1" />
           </div>
           <div class="form-group">
-            <label for="stkQty">Quantity &amp; Unit</label>
+            <label for="stkQty">Quantity &amp; Unit *</label>
             <div class="qty-unit-row">
-              <input type="number" id="stkQty" value="" placeholder="1" min="0.01" step="any" />
+              <input type="number" id="stkQty" value="" placeholder="e.g. 1 or 5" min="0.01" step="any" />
               <select id="stkUnit" aria-label="Sticker Unit">
                 <option value="pcs">pcs</option>
                 <option value="kg">kg</option>
@@ -645,15 +645,15 @@
             </div>
           </div>
           <div class="form-group">
-            <label for="stkPrice">Price (₹)</label>
-            <input type="number" id="stkPrice" value="" placeholder="Optional (e.g. 120)" min="0" />
+            <label for="stkPrice">Unit Price (₹) *</label>
+            <input type="number" id="stkPrice" value="" placeholder="e.g. 120" min="0.01" step="any" />
           </div>
         </div>
         <div class="sticker-preview" id="stickerPreview">
           <div class="sticker-card" id="printableSticker">
             <strong id="stkPreviewTitle">QR Sticker Preview</strong>
             <div id="stkCodeGraphic" class="stk-graphic"></div>
-            <small id="stkPreviewMeta">Enter item name &amp; shelf life above</small>
+            <small id="stkPreviewMeta">Enter Name, Date/Days &amp; Price above</small>
             <code id="stkPayloadText" class="stk-payload"></code>
           </div>
         </div>
@@ -1239,8 +1239,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=58" defer></script>
-  <script src="./cloud.js?v=58" defer></script>
-  <script src="./app.js?v=58" defer></script>
+  <script src="./config.js?v=59" defer></script>
+  <script src="./cloud.js?v=59" defer></script>
+  <script src="./app.js?v=59" defer></script>
 </body>
 </html>
