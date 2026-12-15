@@ -481,6 +481,92 @@ begin
 end;
 $$;
 
+-- Table: User App Ratings & Feedback
+create table if not exists public.sg_ratings (
+  id uuid primary key default gen_random_uuid(),
+  account_id text default '',
+  account_name text not null default 'User',
+  account_type text not null default 'home',
+  stars integer not null check (stars between 1 and 5),
+  feedback text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_sg_ratings_created on public.sg_ratings(created_at desc);
+alter table public.sg_ratings enable row level security;
+
+-- RPC: Submit User App Rating
+create or replace function public.sg_submit_rating(
+  p_account_id text default '',
+  p_account_name text default 'User',
+  p_account_type text default 'home',
+  p_stars integer default 5,
+  p_feedback text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_stars integer;
+begin
+  v_stars := greatest(1, least(5, coalesce(p_stars, 5)));
+  insert into public.sg_ratings (account_id, account_name, account_type, stars, feedback)
+  values (
+    coalesce(p_account_id, ''),
+    coalesce(nullif(trim(p_account_name), ''), 'User'),
+    case when p_account_type = 'shop' then 'shop' else 'home' end,
+    v_stars,
+    coalesce(p_feedback, '')
+  );
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- RPC: Fetch User Ratings for Admin Portal
+create or replace function public.sg_admin_ratings(p_passcode_hash text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_valid boolean;
+  v_avg numeric;
+  v_total integer;
+  v_rows jsonb;
+begin
+  select exists (select 1 from public.sg_admin_config where id = 1 and passcode_hash = p_passcode_hash) into v_valid;
+  if not v_valid then
+    return jsonb_build_object('ok', false, 'error', 'UNAUTHORIZED');
+  end if;
+
+  select count(*), coalesce(round(avg(stars)::numeric, 1), 0)
+  into v_total, v_avg
+  from public.sg_ratings;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', r.id::text,
+    'accountId', r.account_id,
+    'accountName', r.account_name,
+    'accountType', r.account_type,
+    'stars', r.stars,
+    'feedback', r.feedback,
+    'createdAt', r.created_at
+  ) order by r.created_at desc), '[]'::jsonb)
+  into v_rows
+  from (select * from public.sg_ratings order by created_at desc limit 200) r;
+
+  return jsonb_build_object(
+    'ok', true,
+    'avgRating', v_avg,
+    'totalCount', coalesce(v_total, 0),
+    'ratings', v_rows
+  );
+end;
+$$;
+
 -- Grant execute permissions on RPCs to anon & authenticated
 grant execute on function public.sg_signup(text, text, text, text, integer, text, boolean) to anon, authenticated;
 grant execute on function public.sg_login(text, text, text) to anon, authenticated;
@@ -490,3 +576,5 @@ grant execute on function public.sg_delete_account(uuid, text, text) to anon, au
 grant execute on function public.sg_track_install() to anon, authenticated;
 grant execute on function public.sg_admin_overview(text) to anon, authenticated;
 grant execute on function public.sg_admin_set_passcode(text, text) to anon, authenticated;
+grant execute on function public.sg_submit_rating(text, text, text, integer, text) to anon, authenticated;
+grant execute on function public.sg_admin_ratings(text) to anon, authenticated;

@@ -96,27 +96,103 @@
     };
   }
 
+  let activeRatingFilter = 'all';
+  let cachedRatingsData = { cloudReady: false, avgRating: 0, totalCount: 0, ratings: [] };
+
+  function filterRatingsByBucket(list, bucket) {
+    if (!Array.isArray(list)) return [];
+    if (bucket === 'good') return list.filter((r) => Number(r.stars || 0) >= 4);
+    if (bucket === 'neutral') return list.filter((r) => Number(r.stars || 0) === 3);
+    if (bucket === 'bad') return list.filter((r) => Number(r.stars || 0) <= 2);
+    return list;
+  }
+
+  function renderAdminRatingsSection() {
+    const ratings = Array.isArray(cachedRatingsData.ratings) ? cachedRatingsData.ratings : [];
+    const goodCount = filterRatingsByBucket(ratings, 'good').length;
+    const neutralCount = filterRatingsByBucket(ratings, 'neutral').length;
+    const badCount = filterRatingsByBucket(ratings, 'bad').length;
+
+    const tabsEl = $('adminRatingFilterTabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('[data-rating-filter]').forEach((btn) => {
+        const key = btn.dataset.ratingFilter;
+        btn.classList.toggle('active', key === activeRatingFilter);
+        if (key === 'all') btn.textContent = `All (${ratings.length})`;
+        else if (key === 'good') btn.textContent = `👍 Good 4–5★ (${goodCount})`;
+        else if (key === 'neutral') btn.textContent = `😐 Okay 3★ (${neutralCount})`;
+        else if (key === 'bad') btn.textContent = `👎 Bad 1–2★ (${badCount})`;
+      });
+    }
+
+    const avgBadge = $('adminAvgRatingBadge');
+    if (avgBadge) {
+      avgBadge.textContent =
+        cachedRatingsData.totalCount > 0
+          ? `⭐ ${cachedRatingsData.avgRating} / 5 (${cachedRatingsData.totalCount} total)`
+          : '0 ratings yet';
+    }
+
+    const filtered = filterRatingsByBucket(ratings, activeRatingFilter);
+    const ratingsEl = $('adminRatingsList');
+    if (!ratingsEl) return;
+    ratingsEl.innerHTML = '';
+
+    if (ratings.length === 0) {
+      ratingsEl.innerHTML =
+        '<div class="admin-user-row"><small>No user ratings submitted yet. When users rate ShelfGuard from the ☰ menu, their stars and feedback appear here.</small></div>';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      const label = activeRatingFilter === 'good' ? 'Good (4–5★)' : activeRatingFilter === 'bad' ? 'Bad (1–2★)' : 'Okay (3★)';
+      ratingsEl.innerHTML = `<div class="admin-user-row"><small>No ${label} ratings found.</small></div>`;
+      return;
+    }
+
+    for (const r of filtered) {
+      const starNum = Math.max(1, Math.min(5, Number(r.stars || 5)));
+      const rDiv = document.createElement('div');
+      const toneClass = starNum >= 4 ? 'rating-good' : starNum === 3 ? 'rating-neutral' : 'rating-bad';
+      rDiv.className = `admin-user-row ${toneClass}`;
+      const stars = '★'.repeat(starNum) + '☆'.repeat(5 - starNum);
+      const dt = r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : '';
+      const typeBadge = r.accountType === 'shop' ? '🏪 Shop' : '🏠 Home';
+      const toneBadge = starNum >= 4 ? '👍 Good' : starNum === 3 ? '😐 Okay' : '👎 Needs Fix';
+      rDiv.innerHTML = `
+        <div>
+          <strong>${stars} (${starNum}/5) • ${escapeHtml(r.accountName || 'User')} • ${typeBadge}</strong>
+          <small>${r.feedback ? escapeHtml(r.feedback) : 'No written comment'} ${dt ? `• ${dt}` : ''}</small>
+        </div>
+        <span class="list-count-pill rating-pill-${toneClass}">${toneBadge}</span>
+      `;
+      ratingsEl.appendChild(rDiv);
+    }
+  }
+
   async function loadRatingsData() {
     const passcode = sessionStorage.getItem(ADMIN_PASS_TEMP) || '';
+    const localData = readLocalRatings();
     if (cloudEnabled() && passcode && window.ShelfGuardCloud?.adminRatings) {
       const res = await window.ShelfGuardCloud.adminRatings(passcode);
       if (res && res.ok && Array.isArray(res.ratings)) {
-        return {
-          cloudReady: true,
-          avgRating: Number(res.avgRating || 0),
-          totalCount: Number(res.totalCount || res.ratings.length || 0),
-          ratings: res.ratings,
-        };
+        const mergedMap = new Map();
+        for (const r of [...res.ratings, ...(localData.ratings || [])]) {
+          const k = r.id || `${r.createdAt}|${r.accountName}|${r.stars}`;
+          if (!mergedMap.has(k)) mergedMap.set(k, r);
+        }
+        const merged = Array.from(mergedMap.values()).sort(
+          (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
+        const total = merged.length;
+        const avg = total > 0 ? Math.round((merged.reduce((s, r) => s + Number(r.stars || 0), 0) / total) * 10) / 10 : 0;
+        return { cloudReady: true, avgRating: avg, totalCount: total, ratings: merged };
       }
       if (res && res.error) {
-        return {
-          cloudReady: false,
-          error: res.error,
-          ...readLocalRatings(),
-        };
+        return { cloudReady: false, error: res.error, ...localData };
       }
     }
-    return { cloudReady: false, ...readLocalRatings() };
+    return { cloudReady: false, ...localData };
   }
 
   function readLocalRatings() {
@@ -232,37 +308,8 @@
         : 'Showing in-app user ratings. When you publish to Google Play Store, add PLAY_STORE_URL in config.js so Rate App also links to Play Store reviews.';
     }
 
-    const avgBadge = $('adminAvgRatingBadge');
-    if (avgBadge) {
-      avgBadge.textContent =
-        ratingData.totalCount > 0
-          ? `⭐ ${ratingData.avgRating} / 5 (${ratingData.totalCount} rating${ratingData.totalCount === 1 ? '' : 's'})`
-          : '0 ratings yet';
-    }
-
-    const ratingsEl = $('adminRatingsList');
-    if (ratingsEl) {
-      ratingsEl.innerHTML = '';
-      if (!ratingData.ratings || ratingData.ratings.length === 0) {
-        ratingsEl.innerHTML =
-          '<div class="admin-user-row"><small>No user ratings submitted yet. When users rate ShelfGuard from the ☰ menu, their stars and suggestions appear here.</small></div>';
-      } else {
-        for (const r of ratingData.ratings) {
-          const rDiv = document.createElement('div');
-          rDiv.className = 'admin-user-row';
-          const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.stars || 5))));
-          const dt = r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : '';
-          const typeBadge = r.accountType === 'shop' ? '🏪 Shop' : '🏠 Home';
-          rDiv.innerHTML = `
-            <div>
-              <strong>${stars} (${r.stars}/5) — ${escapeHtml(r.accountName || 'User')} • ${typeBadge}</strong>
-              <small>${r.feedback ? escapeHtml(r.feedback) : 'No written comment'} ${dt ? `• ${dt}` : ''}</small>
-            </div>
-          `;
-          ratingsEl.appendChild(rDiv);
-        }
-      }
-    }
+    cachedRatingsData = ratingData || { cloudReady: false, avgRating: 0, totalCount: 0, ratings: [] };
+    renderAdminRatingsSection();
   }
 
   function syncView() {
@@ -295,7 +342,14 @@
       sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
       sessionStorage.setItem(ADMIN_PASS_TEMP, entered);
       $('adminPasscodeInput').value = '';
-      syncView();
+      $('adminRatingFilterTabs')?.querySelectorAll('[data-rating-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeRatingFilter = btn.dataset.ratingFilter || 'all';
+      renderAdminRatingsSection();
+    });
+  });
+
+  syncView();
       return;
     }
 
@@ -309,7 +363,14 @@
     sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
     sessionStorage.setItem(ADMIN_PASS_TEMP, entered);
     $('adminPasscodeInput').value = '';
-    syncView();
+    $('adminRatingFilterTabs')?.querySelectorAll('[data-rating-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeRatingFilter = btn.dataset.ratingFilter || 'all';
+      renderAdminRatingsSection();
+    });
+  });
+
+  syncView();
   });
 
   $('btnAdminForgot').addEventListener('click', () => {
@@ -368,7 +429,14 @@
   $('btnAdminLogout').addEventListener('click', () => {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     sessionStorage.removeItem(ADMIN_PASS_TEMP);
-    syncView();
+    $('adminRatingFilterTabs')?.querySelectorAll('[data-rating-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeRatingFilter = btn.dataset.ratingFilter || 'all';
+      renderAdminRatingsSection();
+    });
+  });
+
+  syncView();
   });
 
   $('adminPinChangeForm').addEventListener('submit', async (e) => {
@@ -388,6 +456,13 @@
     sessionStorage.setItem(ADMIN_PASS_TEMP, nextPin);
     $('adminNewPasscode').value = '';
     showToast('Admin passcode updated!');
+  });
+
+  $('adminRatingFilterTabs')?.querySelectorAll('[data-rating-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeRatingFilter = btn.dataset.ratingFilter || 'all';
+      renderAdminRatingsSection();
+    });
   });
 
   syncView();

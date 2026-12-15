@@ -99,21 +99,90 @@
       });
     },
     trackInstall: () => rpc('sg_track_install', {}),
-    submitRating: async ({ accountId, accountName, accountType, stars, feedback }) =>
-      rpc('sg_submit_rating', {
-        p_account_id: String(accountId || ''),
-        p_account_name: String(accountName || 'Anonymous'),
-        p_account_type: accountType === 'shop' ? 'shop' : 'home',
-        p_stars: Math.max(1, Math.min(5, Number(stars || 5))),
-        p_feedback: String(feedback || '').slice(0, 500),
-      }),
+    submitRating: async ({ accountId, accountName, accountType, stars, feedback }) => {
+      const entry = {
+        id: `rat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        accountId: String(accountId || ''),
+        accountName: String(accountName || 'User'),
+        accountType: accountType === 'shop' ? 'shop' : 'home',
+        stars: Math.max(1, Math.min(5, Number(stars || 5))),
+        feedback: String(feedback || '').slice(0, 500),
+        createdAt: new Date().toISOString(),
+      };
+
+      const res = await rpc('sg_submit_rating', {
+        p_account_id: entry.accountId,
+        p_account_name: entry.accountName,
+        p_account_type: entry.accountType,
+        p_stars: entry.stars,
+        p_feedback: entry.feedback,
+      });
+      if (res && res.ok) return res;
+
+      // Cloud Storage fallback so cross-device APK -> Admin ratings work even before SQL migration
+      const { url, key } = getConfig();
+      if (!url || !key) return res;
+      try {
+        const metaUrl = `${url}/storage/v1/object/public/shelfguard-reports/_sg_meta/ratings.json?t=${Date.now()}`;
+        let list = [];
+        const existingRes = await fetch(metaUrl);
+        if (existingRes.ok) {
+          const parsed = await existingRes.json().catch(() => []);
+          if (Array.isArray(parsed)) list = parsed;
+        }
+        list.unshift(entry);
+        const headers = {
+          apikey: key,
+          'Content-Type': 'application/json',
+          'x-upsert': 'true',
+        };
+        if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+        const upRes = await fetch(`${url}/storage/v1/object/shelfguard-reports/_sg_meta/ratings.json`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(list.slice(0, 200)),
+        });
+        if (upRes.ok) return { ok: true, via: 'storage' };
+      } catch {
+        // ignore fallback failure
+      }
+      return res;
+    },
     adminOverview: async (passcode) => {
       const hash = await sha256Hex(passcode);
       return rpc('sg_admin_overview', { p_passcode_hash: hash });
     },
     adminRatings: async (passcode) => {
       const hash = await sha256Hex(passcode);
-      return rpc('sg_admin_ratings', { p_passcode_hash: hash });
+      const res = await rpc('sg_admin_ratings', { p_passcode_hash: hash });
+      const { url } = getConfig();
+      let storageList = [];
+      if (url) {
+        try {
+          const metaRes = await fetch(`${url}/storage/v1/object/public/shelfguard-reports/_sg_meta/ratings.json?t=${Date.now()}`);
+          if (metaRes.ok) {
+            const parsed = await metaRes.json().catch(() => []);
+            if (Array.isArray(parsed)) storageList = parsed;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const rpcList = res && res.ok && Array.isArray(res.ratings) ? res.ratings : [];
+      if (rpcList.length === 0 && storageList.length === 0) return res;
+
+      const mergedMap = new Map();
+      for (const r of [...rpcList, ...storageList]) {
+        const k = r.id || `${r.createdAt}|${r.accountName}|${r.stars}`;
+        if (!mergedMap.has(k)) mergedMap.set(k, r);
+      }
+      const merged = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
+      const total = merged.length;
+      const avg = total > 0 ? Math.round((merged.reduce((s, r) => s + Number(r.stars || 0), 0) / total) * 10) / 10 : 0;
+      return { ok: true, avgRating: avg, totalCount: total, ratings: merged };
     },
     checkProStatus: async (accountId) => {
       if (!accountId) return { ok: false, isPro: false };

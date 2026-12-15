@@ -2974,3 +2974,39 @@ html.theme-dark .btn-finish:hover { background: rgba(16, 185, 129, 0.3); }
   grid-template-columns: minmax(0, 1fr) 92px;
   gap: 6px;
 }
+
+.admin-rating-summary {
+  margin: 0 0 10px;
+}
+
+.admin-user-row.rating-good {
+  border-left: 4px solid var(--ok);
+}
+
+.admin-user-row.rating-neutral {
+  border-left: 4px solid var(--warn);
+}
+
+.admin-user-row.rating-bad {
+  border-left: 4px solid var(--danger);
+  background: rgba(220, 38, 38, 0.04);
+}
+
+.rating-pill-rating-good {
+  background: var(--ok-soft);
+  color: #065f46;
+}
+
+.rating-pill-rating-neutral {
+  background: var(--warn-soft);
+  color: #b45309;
+}
+
+.rating-pill-rating-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+html.theme-dark .rating-pill-rating-good { color: #6ee7b7; }
+html.theme-dark .rating-pill-rating-neutral { color: #fbbf24; }
+html.theme-dark .rating-pill-rating-bad { color: #fca5a5; }

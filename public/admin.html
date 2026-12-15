@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=61" />
 </head>
 <body>
   <!-- Separate Admin Login Screen -->
@@ -117,6 +117,14 @@
         <h2 class="list-section-title">⭐ User Ratings &amp; Feedback</h2>
         <span class="list-count-pill" id="adminAvgRatingBadge">0 ratings</span>
       </div>
+      <div class="admin-rating-summary" id="adminRatingSummaryRow">
+        <div class="filter-tabs" id="adminRatingFilterTabs" role="tablist" aria-label="Filter ratings">
+          <button type="button" class="tab-btn active" data-rating-filter="all">All</button>
+          <button type="button" class="tab-btn" data-rating-filter="good">👍 Good (4–5★)</button>
+          <button type="button" class="tab-btn" data-rating-filter="neutral">😐 Okay (3★)</button>
+          <button type="button" class="tab-btn" data-rating-filter="bad">👎 Bad (1–2★)</button>
+        </div>
+      </div>
       <p class="muted-note" id="adminPlayStoreStatus" style="margin: 0 0 10px;"></p>
       <div id="adminRatingsList" class="admin-users-list"></div>
     </section>
@@ -134,8 +142,8 @@
     <span id="toastMessage">Updated</span>
   </div>
 
-  <script src="./config.js" defer></script>
-  <script src="./cloud.js" defer></script>
-  <script src="./admin.js" defer></script>
+  <script src="./config.js?v=61" defer></script>
+  <script src="./cloud.js?v=61" defer></script>
+  <script src="./admin.js?v=61" defer></script>
 </body>
 </html>

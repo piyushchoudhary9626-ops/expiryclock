@@ -1148,7 +1148,7 @@
       $('formOcrStatus').textContent = '';
       $('formOcrStatus').classList.add('hidden');
     }
-    $('fieldQty').value = prefill?.qty || 1;
+    $('fieldQty').value = prefill?.qty !== undefined && prefill?.qty !== null ? prefill.qty : '';
     if ($('fieldUnit')) $('fieldUnit').value = prefill?.unit || 'pcs';
     $('fieldPrice').value = prefill?.price ?? '';
     $('fieldRemindDays').value = prefill?.remindDays ?? acct.defaultReminderDays ?? 3;
@@ -1597,7 +1597,7 @@
     const resolvedName = parsed.name || catalogHit?.name || '';
     const resolvedCategory = parsed.category || catalogHit?.category || 'Groceries';
     const resolvedPrice = parsed.price !== '' ? parsed.price : (catalogHit?.price ?? '');
-    const resolvedQty = parsed.qty || 1;
+    const resolvedQty = parsed.qty || '';
     const displayCode = parsed.isOpaqueUrl ? '' : lookupCode;
 
     let manualHint = '';
@@ -2288,7 +2288,7 @@
         manualExpiryText: hint,
         price: parsed.price,
         batch: parsed.batch || '',
-        qty: 1,
+        qty: '',
       });
       showToast(
         foundParts.length > 0
@@ -3381,11 +3381,12 @@
     const target = $('stkCodeGraphic');
     target.innerHTML = '';
 
-    if (!spec.name || !spec.hasExpiry || !spec.hasPrice) {
+    if (!spec.name || !spec.hasExpiry || !spec.hasValidQty || !spec.hasPrice) {
       $('stkPreviewTitle').textContent = spec.name || (currentLang === 'hi' ? 'स्टिकर प्रीव्यू' : 'QR Sticker Preview');
       const missing = [];
       if (!spec.name) missing.push(currentLang === 'hi' ? 'नाम' : 'Name');
       if (!spec.hasExpiry) missing.push(currentLang === 'hi' ? 'तारीख या दिन' : 'Date or Days');
+      if (!spec.hasValidQty) missing.push(currentLang === 'hi' ? 'मात्रा' : 'Qty');
       if (!spec.hasPrice) missing.push(currentLang === 'hi' ? 'कीमत (₹)' : 'Price (₹)');
       $('stkPreviewMeta').textContent = currentLang === 'hi'
         ? `ज़रूरी भरें: ${missing.join(', ')}`
@@ -3393,8 +3394,8 @@
       $('stkPayloadText').textContent = 'SG|<Item>|<Category>|<Days>|<Qty>|<Price>|<Unit>|<Date>';
       target.innerHTML = `<div class="stk-empty-hint">${
         currentLang === 'hi'
-          ? 'नाम, एक्सपायरी तारीख/दिन और कीमत (₹) भरते ही QR बन जाएगा'
-          : 'Enter Item Name, Expiry Date/Days & Price (₹) to generate QR'
+          ? 'नाम, तारीख/दिन, मात्रा और कीमत (₹) भरते ही QR बन जाएगा'
+          : 'Enter Item Name, Expiry Date/Days, Qty & Price (₹) to generate QR'
       }</div>`;
       return;
     }
@@ -3521,8 +3522,8 @@
 
     const rawQtyStr = $('stkQty')?.value?.trim() || '';
     const rawQty = Number(rawQtyStr);
-    const hasValidQty = rawQtyStr === '' ? true : (Number.isFinite(rawQty) && rawQty > 0);
-    const qty = rawQtyStr !== '' && Number.isFinite(rawQty) && rawQty > 0 ? Math.round(rawQty * 100) / 100 : 1;
+    const hasValidQty = rawQtyStr !== '' && Number.isFinite(rawQty) && rawQty > 0;
+    const qty = hasValidQty ? Math.round(rawQty * 100) / 100 : 0;
     const unit = $('stkUnit')?.value?.trim() || 'pcs';
 
     const rawPriceStr = $('stkPrice').value.trim();
@@ -3530,7 +3531,7 @@
     const hasPrice = rawPriceStr !== '' && Number.isFinite(priceNum) && priceNum > 0;
     const price = hasPrice ? String(Math.round(priceNum * 100) / 100) : '';
 
-    const payload = name && hasExpiry && hasPrice ? `SG|${name}|${category}|${days}|${qty}|${price}|${unit}|${expiryDate}` : '';
+    const payload = name && hasExpiry && hasValidQty && hasPrice ? `SG|${name}|${category}|${days}|${qty}|${price}|${unit}|${expiryDate}` : '';
     return { name, category, days, expiryDate, hasExpiry, qty, hasValidQty, unit, price, priceNum, hasPrice, payload };
   }
 
@@ -3548,7 +3549,7 @@
       return null;
     }
     if (!spec.hasValidQty) {
-      showToast(hi ? 'सही मात्रा (0 से ज़्यादा) लिखें।' : 'Please enter a valid Quantity (> 0).');
+      showToast(hi ? 'सही मात्रा (Qty) भरना ज़रूरी है ताकि हिसाब सही रहे।' : 'Please enter Quantity (> 0) so total value calculates accurately.');
       if (focusOnError && $('stkQty')) $('stkQty').focus();
       return null;
     }
@@ -4412,12 +4413,14 @@
         continue;
       }
       const expiryDate = normalizeImportedDate(row[colMap.expiry]);
-      const priceRaw = colMap.price !== -1 && row[colMap.price] !== '' ? Number(row[colMap.price]) : NaN;
-      if (!expiryDate || !Number.isFinite(priceRaw) || priceRaw <= 0) {
+      const qtyStr = colMap.qty !== -1 ? String(row[colMap.qty] ?? '').trim() : '';
+      const qtyRaw = qtyStr !== '' ? Number(qtyStr) : NaN;
+      const priceStr = colMap.price !== -1 ? String(row[colMap.price] ?? '').trim() : '';
+      const priceRaw = priceStr !== '' ? Number(priceStr) : NaN;
+      if (!expiryDate || !Number.isFinite(qtyRaw) || qtyRaw <= 0 || !Number.isFinite(priceRaw) || priceRaw <= 0) {
         skipped++;
         continue;
       }
-      const qtyRaw = colMap.qty !== -1 ? Number(row[colMap.qty]) : 1;
       items.push({
         id: crypto.randomUUID ? crypto.randomUUID() : `imp_${now}_${r}`,
         createdAt: now - r,
@@ -4425,7 +4428,7 @@
         name,
         category: normalizeImportedCategory(colMap.category !== -1 ? row[colMap.category] : ''),
         expiryDate,
-        qty: Number.isFinite(qtyRaw) && qtyRaw > 0 ? Math.round(qtyRaw * 100) / 100 : 1,
+        qty: Math.round(qtyRaw * 100) / 100,
         unit: normalizeImportedUnit(colMap.unit !== -1 ? row[colMap.unit] : ''),
         price: Math.round(priceRaw * 100) / 100,
         remindDays: Number(defaultRemindDays || 3),
@@ -4493,7 +4496,7 @@
 
       pendingImportedItems = allItems;
       $('importPreviewSummary').textContent = `${allItems.length} valid item(s) ready to import${
-        totalSkipped > 0 ? ` (${totalSkipped} skipped without expiry date or price)` : ''
+        totalSkipped > 0 ? ` (${totalSkipped} skipped without expiry date, quantity, or price)` : ''
       }`;
       allItems.slice(0, 6).forEach((it) => {
         const row = document.createElement('div');
@@ -5083,9 +5086,10 @@
         $('fieldExpiry').focus();
         return;
       }
-      const qtyNum = Number($('fieldQty').value || 0);
-      if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
-        showToast(hi ? 'सही मात्रा (0 से ज़्यादा) लिखें।' : 'Please enter a valid Quantity (> 0).');
+      const rawQty = $('fieldQty').value.trim();
+      const qtyNum = Number(rawQty);
+      if (rawQty === '' || !Number.isFinite(qtyNum) || qtyNum <= 0) {
+        showToast(hi ? 'सही मात्रा (Qty) भरना ज़रूरी है ताकि हिसाब सही रहे।' : 'Please enter Quantity (> 0) so total value calculates accurately.');
         $('fieldQty').focus();
         return;
       }
@@ -5144,7 +5148,7 @@
         $('fieldCode').value = '';
         $('fieldName').value = '';
         $('fieldExpiry').value = '';
-        $('fieldQty').value = 1;
+        $('fieldQty').value = '';
         if ($('fieldUnit')) $('fieldUnit').value = 'pcs';
         $('fieldPrice').value = '';
         $('fieldBatch').value = '';
@@ -5472,15 +5476,17 @@
       }
 
       if (cloudEnabled() && window.ShelfGuardCloud?.submitRating) {
-        window.ShelfGuardCloud
-          .submitRating({
+        try {
+          await window.ShelfGuardCloud.submitRating({
             accountId: acct?.id || '',
             accountName: acct?.accountName || 'User',
             accountType: acct?.type || 'home',
             stars: selectedAppRating,
             feedback,
-          })
-          .catch(() => {});
+          });
+        } catch {
+          // fallback already saved locally
+        }
       }
 
       closeModal('rateAppModal');
