@@ -802,7 +802,7 @@
         ${shop && item.rack ? `<span class="meta-chip">Rack: ${escapeHtml(item.rack)}</span>` : ''}
         <span class="qty-stepper" title="Adjust quantity">
           <button type="button" class="qty-btn" data-action="dec">−</button>
-          <strong>${item.qty || 1}</strong>
+          <strong>${item.qty || 1}${item.unit && item.unit !== 'pcs' ? ` ${escapeHtml(item.unit)}` : ''}</strong>
           <button type="button" class="qty-btn" data-action="inc">+</button>
         </span>
       </div>
@@ -898,9 +898,10 @@
       $('btnConfirmSoldAction').textContent = shop ? 'Yes, Mark Sold' : 'Yes, Mark Finished';
     }
 
+    const qtyLabel = `${qty}${item.unit && item.unit !== 'pcs' ? ` ${escapeHtml(item.unit)}` : ''}`;
     $('confirmSoldSummary').innerHTML = `
       <span>${catIcon} <strong>${escapeHtml(item.category)}</strong></span>
-      <span>${currentLang === 'hi' ? 'मात्रा' : 'Qty'}: <strong>${qty}</strong></span>
+      <span>${currentLang === 'hi' ? 'मात्रा' : 'Qty'}: <strong>${qtyLabel}</strong></span>
       ${totalPrice > 0 ? `<span>${currentLang === 'hi' ? 'कीमत' : 'Value'}: <strong>₹${totalPrice}</strong></span>` : ''}
       <span>Exp: <strong>${escapeHtml(formatReadableDate(item.expiryDate))}</strong></span>
     `;
@@ -911,7 +912,7 @@
     const acct = getActiveAccount();
     const item = acct.items.find((i) => i.id === id);
     if (!item) return;
-    const nextQty = Number(item.qty || 1) + delta;
+    const nextQty = Math.round((Number(item.qty || 1) + delta) * 100) / 100;
     if (nextQty <= 0) {
       requestMarkFinished(id, 'used');
       return;
@@ -1051,6 +1052,7 @@
       $('formOcrStatus').classList.add('hidden');
     }
     $('fieldQty').value = prefill?.qty || 1;
+    if ($('fieldUnit')) $('fieldUnit').value = prefill?.unit || 'pcs';
     $('fieldPrice').value = prefill?.price ?? '';
     $('fieldRemindDays').value = prefill?.remindDays ?? acct.defaultReminderDays ?? 3;
     $('fieldBatch').value = prefill?.batch || '';
@@ -1428,17 +1430,23 @@
       const parts = code.split('|');
       const name = parts[1] || 'Scanned Item';
       const category = parts[2] || 'Groceries';
-      const days = Number(parts[3] || 7);
-      const qty = Number(parts[4] || 1);
+      const days = Math.max(1, Number(parts[3] || 7));
+      const qty = Math.max(0.01, Number(parts[4] || 1));
       const price = parts[5] !== undefined && parts[5] !== '' ? Number(parts[5]) : '';
+      const unit = parts[6] || 'pcs';
+      const rawExp = (parts[7] || '').trim();
+      const expiryDate = /^\d{4}-\d{2}-\d{2}$/.test(rawExp)
+        ? rawExp
+        : formatDateInput(addDays(todayLocal(), days));
       const newPrefill = {
         code,
         stickerCode: code,
         name,
         category,
-        expiryDate: formatDateInput(addDays(todayLocal(), days)),
+        expiryDate,
         fromScanExpiry: true,
         qty,
+        unit,
         price,
       };
       const matched = findExistingActiveMatch(acct, code, '', { name, category });
@@ -3271,20 +3279,16 @@
 
   // ---------- QR / Barcode Sticker Generator ----------
   function renderStickerGraphic() {
-    const name = $('stkName').value.trim();
-    const cat = $('stkCategory').value.trim() || 'Groceries';
-    const rawDays = $('stkDays').value.trim();
-    const days = Math.max(1, Number(rawDays) || 30);
-    const price = $('stkPrice').value.trim();
+    const spec = getCurrentStickerSpec();
     const target = $('stkCodeGraphic');
     target.innerHTML = '';
 
-    if (!name) {
+    if (!spec.name) {
       $('stkPreviewTitle').textContent = currentLang === 'hi' ? 'स्टिकर प्रीव्यू' : 'QR Sticker Preview';
       $('stkPreviewMeta').textContent = currentLang === 'hi'
-        ? 'ऊपर आइटम का नाम और दिन लिखें'
-        : 'Enter item name & shelf life above';
-      $('stkPayloadText').textContent = 'SG|<Item>|<Category>|<Days>|1|<Price>';
+        ? 'ऊपर आइटम का नाम, तारीख/दिन व मात्रा लिखें'
+        : 'Enter item name, date or days, and quantity above';
+      $('stkPayloadText').textContent = 'SG|<Item>|<Category>|<Days>|<Qty>|<Price>|<Unit>|<Date>';
       target.innerHTML = `<div class="stk-empty-hint">${
         currentLang === 'hi'
           ? 'आइटम का नाम लिखते ही QR कोड बन जाएगा'
@@ -3293,16 +3297,15 @@
       return;
     }
 
-    const payload = `SG|${name}|${cat}|${days}|1|${price}`;
-
-    $('stkPreviewTitle').textContent = name;
-    $('stkPreviewMeta').textContent = `${cat} • +${days}d${price ? ` • ₹${price}` : ''}`;
-    $('stkPayloadText').textContent = payload;
+    const unitText = `${spec.qty} ${spec.unit}`;
+    $('stkPreviewTitle').textContent = spec.name;
+    $('stkPreviewMeta').textContent = `${spec.category} • ${unitText} • Exp: ${formatReadableDate(spec.expiryDate)} (+${spec.days}d)${spec.price ? ` • ₹${spec.price}` : ''}`;
+    $('stkPayloadText').textContent = spec.payload;
 
     if (typeof window.qrcode === 'function') {
       try {
         const qr = window.qrcode(0, 'M');
-        qr.addData(payload);
+        qr.addData(spec.payload);
         qr.make();
         target.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2 });
         return;
@@ -3311,7 +3314,7 @@
       }
     }
 
-    target.innerHTML = buildDeterministicCodeSvg(payload);
+    target.innerHTML = buildDeterministicCodeSvg(spec.payload);
   }
 
   function resetStickerSavedPreview() {
@@ -3321,14 +3324,12 @@
 
   function renderStickerPngData() {
     return new Promise((resolve, reject) => {
-      const title = $('stkName').value.trim();
-      if (!title) {
+      const spec = getCurrentStickerSpec();
+      if (!spec.name) {
         reject(new Error('EMPTY_NAME'));
         return;
       }
-      const cat = $('stkCategory').value.trim() || 'Groceries';
-      const days = Math.max(1, Number($('stkDays').value) || 30);
-      const price = $('stkPrice').value.trim();
+      const title = spec.name;
       const svg = $('stkCodeGraphic').querySelector('svg');
       if (!svg) {
         reject(new Error('NO_SVG'));
@@ -3363,12 +3364,12 @@
         ctx.drawImage(img, (canvas.width - qrSize) / 2, 110, qrSize, qrSize);
 
         ctx.fillStyle = '#475569';
-        ctx.font = '600 18px sans-serif';
-        ctx.fillText(`${cat} • +${days} Days${price ? ` • Rs.${price}` : ''}`, canvas.width / 2, 412);
+        ctx.font = '600 17px sans-serif';
+        ctx.fillText(`${spec.category} • ${spec.qty} ${spec.unit} • Exp ${spec.expiryDate}${spec.price ? ` • Rs.${spec.price}` : ''}`, canvas.width / 2, 412);
 
         ctx.fillStyle = '#64748b';
         ctx.font = '500 14px sans-serif';
-        ctx.fillText('Scan with ShelfGuard to auto-fill & track expiry', canvas.width / 2, 452);
+        ctx.fillText('Scan with ShelfGuard to edit or track expiry', canvas.width / 2, 452);
 
         const dataUrl = canvas.toDataURL('image/png');
         const filename = `sticker-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'label'}.png`;
@@ -3400,10 +3401,23 @@
   function getCurrentStickerSpec() {
     const name = $('stkName').value.trim();
     const category = $('stkCategory').value.trim() || 'Groceries';
-    const days = Math.max(1, Number($('stkDays').value) || 30);
+    const rawDate = $('stkExpiryDate')?.value?.trim() || '';
+    const rawDays = $('stkDays').value.trim();
+    let days = 30;
+    let expiryDate = '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      expiryDate = rawDate;
+      days = Math.max(1, daysUntil(rawDate));
+    } else {
+      days = Math.max(1, Number(rawDays) || 30);
+      expiryDate = formatDateInput(addDays(todayLocal(), days));
+    }
+    const rawQty = Number($('stkQty')?.value);
+    const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.round(rawQty * 100) / 100 : 1;
+    const unit = $('stkUnit')?.value?.trim() || 'pcs';
     const price = $('stkPrice').value.trim();
-    const payload = name ? `SG|${name}|${category}|${days}|1|${price}` : '';
-    return { name, category, days, price, payload };
+    const payload = name ? `SG|${name}|${category}|${days}|${qty}|${price}|${unit}|${expiryDate}` : '';
+    return { name, category, days, expiryDate, qty, unit, price, payload };
   }
 
   function saveStickerItemToInventory({ explicitClick = false } = {}) {
@@ -3419,7 +3433,6 @@
     const acct = getActiveAccount();
     if (!acct) return null;
 
-    const expiryDate = formatDateInput(addDays(todayLocal(), spec.days));
     let target = stickerLinkedItemId ? acct.items.find((i) => i.id === stickerLinkedItemId) : null;
 
     if (!target) {
@@ -3435,7 +3448,9 @@
       if (stickerCreatedFromModal) {
         target.name = spec.name;
         target.category = spec.category;
-        target.expiryDate = expiryDate;
+        target.expiryDate = spec.expiryDate;
+        target.qty = spec.qty;
+        target.unit = spec.unit;
         target.price = spec.price !== '' ? Number(spec.price) : '';
       }
       saveStore();
@@ -3456,8 +3471,9 @@
       stickerCode: spec.payload,
       name: spec.name,
       category: spec.category,
-      expiryDate,
-      qty: 1,
+      expiryDate: spec.expiryDate,
+      qty: spec.qty,
+      unit: spec.unit,
       price: spec.price !== '' ? Number(spec.price) : '',
       remindDays: acct.defaultReminderDays || (isShopAccount() ? 15 : 3),
       batch: '',
@@ -3575,7 +3591,10 @@
     stickerCreatedFromModal = false;
     $('stkName').value = '';
     $('stkCategory').value = 'Groceries';
+    if ($('stkExpiryDate')) $('stkExpiryDate').value = '';
     $('stkDays').value = '';
+    if ($('stkQty')) $('stkQty').value = '';
+    if ($('stkUnit')) $('stkUnit').value = 'pcs';
     $('stkPrice').value = '';
     if ($('btnStickerSaveToApp')) {
       $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 सेव करें व बंद करें' : '💾 Save Entry & Close';
@@ -3591,7 +3610,10 @@
     stickerCreatedFromModal = false;
     $('stkName').value = item.name;
     $('stkCategory').value = item.category;
+    if ($('stkExpiryDate')) $('stkExpiryDate').value = item.expiryDate || '';
     $('stkDays').value = Math.max(1, daysUntil(item.expiryDate));
+    if ($('stkQty')) $('stkQty').value = item.qty || 1;
+    if ($('stkUnit')) $('stkUnit').value = item.unit || 'pcs';
     $('stkPrice').value = item.price || '';
     if ($('btnStickerSaveToApp')) {
       $('btnStickerSaveToApp').textContent = currentLang === 'hi' ? '💾 लिंक सेव करें व बंद करें' : '💾 Save Link & Close';
@@ -4933,7 +4955,8 @@
         name: $('fieldName').value.trim(),
         category: $('fieldCategory').value,
         expiryDate: $('fieldExpiry').value,
-        qty: Math.max(1, Number($('fieldQty').value || 1)),
+        qty: Math.max(0.01, Number($('fieldQty').value || 1)),
+        unit: $('fieldUnit')?.value || 'pcs',
         price: $('fieldPrice').value !== '' ? Number($('fieldPrice').value) : '',
         remindDays: Number($('fieldRemindDays').value || acct.defaultReminderDays || 3),
         batch: $('fieldBatch').value.trim(),
@@ -4968,6 +4991,7 @@
         $('fieldName').value = '';
         $('fieldExpiry').value = '';
         $('fieldQty').value = 1;
+        if ($('fieldUnit')) $('fieldUnit').value = 'pcs';
         $('fieldPrice').value = '';
         $('fieldBatch').value = '';
         $('fieldRack').value = '';
@@ -5025,9 +5049,25 @@
 
     $('btnStickerSaveToApp').addEventListener('click', () => saveStickerItemToInventory({ explicitClick: true }));
 
-    // Sticker Inputs
-    ['stkName', 'stkCategory', 'stkDays', 'stkPrice'].forEach((id) => {
-      const ev = id === 'stkCategory' ? 'change' : 'input';
+    // Sticker Inputs (Date <-> Days two-way sync + Qty/Unit)
+    $('stkExpiryDate')?.addEventListener('change', () => {
+      const val = $('stkExpiryDate').value;
+      if (val) {
+        $('stkDays').value = String(Math.max(1, daysUntil(val)));
+      }
+      resetStickerSavedPreview();
+      renderStickerGraphic();
+    });
+    $('stkDays').addEventListener('input', () => {
+      const raw = $('stkDays').value.trim();
+      if ($('stkExpiryDate')) {
+        $('stkExpiryDate').value = raw ? formatDateInput(addDays(todayLocal(), Math.max(1, Number(raw)))) : '';
+      }
+      resetStickerSavedPreview();
+      renderStickerGraphic();
+    });
+    ['stkName', 'stkCategory', 'stkQty', 'stkUnit', 'stkPrice'].forEach((id) => {
+      const ev = id === 'stkCategory' || id === 'stkUnit' ? 'change' : 'input';
       $(id).addEventListener(ev, () => {
         resetStickerSavedPreview();
         renderStickerGraphic();
@@ -6317,6 +6357,7 @@
     const list = $('clearanceItemsList');
     if (!list) return;
     list.innerHTML = '';
+    const rules = getDiscountRules(acct);
     if ($('clearanceRuleSummary')) {
       $('clearanceRuleSummary').innerHTML = '';
       $('clearanceRuleSummary').classList.add('hidden');

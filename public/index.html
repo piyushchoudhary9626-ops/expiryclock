@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=57" />
+  <link rel="stylesheet" href="./styles.css?v=58" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -545,8 +545,19 @@
         </div>
 
         <div class="form-group">
-          <label for="fieldQty">Quantity / Units</label>
-          <input type="number" id="fieldQty" min="1" value="1" />
+          <label for="fieldQty">Quantity &amp; Unit</label>
+          <div class="qty-unit-row">
+            <input type="number" id="fieldQty" min="0.01" step="any" value="1" />
+            <select id="fieldUnit" aria-label="Unit">
+              <option value="pcs">pcs</option>
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="L">L</option>
+              <option value="ml">ml</option>
+              <option value="pkt">pkt</option>
+              <option value="box">box</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-group">
@@ -611,8 +622,27 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="stkDays">Shelf Life (Days)</label>
+            <label for="stkExpiryDate">Expiry Date (Optional)</label>
+            <input type="date" id="stkExpiryDate" value="" />
+          </div>
+          <div class="form-group">
+            <label for="stkDays">Or Days</label>
             <input type="number" id="stkDays" value="" placeholder="e.g. 30" min="1" />
+          </div>
+          <div class="form-group">
+            <label for="stkQty">Quantity &amp; Unit</label>
+            <div class="qty-unit-row">
+              <input type="number" id="stkQty" value="" placeholder="1" min="0.01" step="any" />
+              <select id="stkUnit" aria-label="Sticker Unit">
+                <option value="pcs">pcs</option>
+                <option value="kg">kg</option>
+                <option value="g">g</option>
+                <option value="L">L</option>
+                <option value="ml">ml</option>
+                <option value="pkt">pkt</option>
+                <option value="box">box</option>
+              </select>
+            </div>
           </div>
           <div class="form-group">
             <label for="stkPrice">Price (₹)</label>
@@ -1209,8 +1239,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=57" defer></script>
-  <script src="./cloud.js?v=57" defer></script>
-  <script src="./app.js?v=57" defer></script>
+  <script src="./config.js?v=58" defer></script>
+  <script src="./cloud.js?v=58" defer></script>
+  <script src="./app.js?v=58" defer></script>
 </body>
 </html>

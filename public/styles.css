@@ -2952,3 +2952,9 @@ html.theme-dark .btn-finish:hover { background: rgba(16, 185, 129, 0.3); }
   color: var(--muted);
   font-weight: 600;
 }
+
+.qty-unit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  gap: 6px;
+}
