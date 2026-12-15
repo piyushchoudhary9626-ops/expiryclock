@@ -787,20 +787,20 @@ body {
 /* Item Cards */
 .items-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
 }
 
 .item-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 4px solid var(--ok);
-  border-radius: var(--radius);
-  padding: 16px;
+  border-radius: 14px;
+  padding: 11px 13px;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 7px;
   transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
 }
 
@@ -817,47 +817,47 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .item-identity {
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
 }
 
 .cat-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   display: grid;
   place-items: center;
-  font-size: 1.2rem;
+  font-size: 1rem;
   flex-shrink: 0;
 }
 
 .item-title {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: 0.94rem;
   font-weight: 700;
   line-height: 1.25;
 }
 
 .item-cat {
   display: inline-block;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .status-pill {
-  font-size: 0.73rem;
+  font-size: 0.69rem;
   font-weight: 800;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -869,9 +869,9 @@ body {
 .pill-history { background: #e2e8f0; color: #334155; }
 
 .freshness-bar {
-  height: 5px;
+  height: 4px;
   width: 100%;
-  background: #f1f5f9;
+  background: var(--surface-2);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -886,28 +886,29 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px 10px;
-  font-size: 0.81rem;
-  color: #475569;
+  gap: 5px 7px;
+  font-size: 0.76rem;
+  color: var(--muted);
 }
 
 .meta-chip {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 3px 8px;
+  border-radius: 7px;
+  padding: 2px 7px;
   font-weight: 600;
 }
 
 .qty-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  padding: 2px 6px;
+  border-radius: 8px;
+  padding: 1px 5px;
   margin-left: auto;
+  color: var(--text);
 }
 
 .qty-btn {
@@ -932,10 +933,16 @@ body {
 .item-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 7px;
   border-top: 1px solid var(--border);
+}
+
+.item-actions .btn-sm {
+  padding: 5px 8px;
+  font-size: 0.74rem;
+  border-radius: 8px;
 }
 
 .btn-finish {
@@ -2200,9 +2207,9 @@ body {
   .filter-tabs::-webkit-scrollbar { display: none; }
   .list-section-head { gap: 8px; }
   .list-section-title { font-size: 1rem; }
-  .items-list { grid-template-columns: 1fr; gap: 10px; }
-  .item-card { padding: 13px; }
-  .items-list.is-compact .item-card { padding: 10px 12px; }
+  .items-list { grid-template-columns: 1fr; gap: 8px; }
+  .item-card { padding: 10px 11px; gap: 6px; }
+  .items-list.is-compact .item-card { padding: 8px 10px; }
   .items-list.is-compact .item-actions { gap: 5px; }
   .items-list.is-compact .btn-sm { padding: 5px 8px; font-size: 0.74rem; }
   .pagination-bar { justify-content: center; text-align: center; padding: 10px; }
@@ -2807,3 +2814,58 @@ html.theme-dark .month-pill-saved { color: #6ee7b7; }
 html.theme-dark .month-pill-wasted { color: #fca5a5; }
 html.theme-dark .item-title,
 html.theme-dark .stat-value { color: #f8fafc; }
+
+html.theme-dark .item-card.status-expired {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+html.theme-dark .pill-expired { color: #fca5a5; }
+html.theme-dark .pill-soon { color: #fbbf24; }
+html.theme-dark .pill-safe { color: #6ee7b7; }
+html.theme-dark .pill-history { background: #334155; color: #cbd5e1; }
+html.theme-dark .btn-finish { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+html.theme-dark .btn-finish:hover { background: rgba(16, 185, 129, 0.3); }
+
+/* Confirm Sold / Finished Modal + Sticker Empty State */
+.modal-card-narrow {
+  max-width: 430px;
+}
+
+.confirm-sold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.confirm-sold-msg {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.confirm-sold-summary {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.confirm-sold-summary strong {
+  color: var(--text);
+}
+
+.stk-empty-hint {
+  font-size: 0.8rem;
+  color: #64748b;
+  padding: 18px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}

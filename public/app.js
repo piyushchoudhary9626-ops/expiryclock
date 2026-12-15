@@ -777,7 +777,6 @@
     const editLabel = currentLang === 'hi' ? 'बदलें' : 'Edit';
     const stickerLabel = currentLang === 'hi' ? 'स्टिकर' : 'Sticker';
     const deleteLabel = currentLang === 'hi' ? 'हटाएं' : 'Delete';
-    const tip = CATEGORY_TIPS[item.category] || CATEGORY_TIPS.Other;
     const catIcon = CATEGORY_ICONS[item.category] || '📦';
     const barColor = st.key === 'expired' ? 'var(--danger)' : st.key === 'soon' ? 'var(--warn)' : 'var(--ok)';
     const barPct = st.left <= 0 ? 100 : Math.max(10, Math.min(100, Math.round((st.left / 30) * 100)));
@@ -807,8 +806,7 @@
           <button type="button" class="qty-btn" data-action="inc">+</button>
         </span>
       </div>
-      ${item.notes ? `<div class="muted-note" style="margin:0">${escapeHtml(item.notes)}</div>` : ''}
-      ${st.key !== 'safe' ? `<div class="tip-pill">${escapeHtml(tip)}</div>` : ''}
+      ${item.notes ? `<div class="muted-note" style="margin:0;font-size:0.75rem">${escapeHtml(item.notes)}</div>` : ''}
       <div class="item-actions">
         <button type="button" class="btn btn-sm btn-finish" data-action="finish">${finishLabel}</button>
         <button type="button" class="btn btn-sm btn-outline" data-action="edit">${editLabel}</button>
@@ -820,7 +818,7 @@
 
     card.querySelector('[data-action="dec"]').addEventListener('click', () => adjustQty(item.id, -1));
     card.querySelector('[data-action="inc"]').addEventListener('click', () => adjustQty(item.id, 1));
-    card.querySelector('[data-action="finish"]').addEventListener('click', () => markFinished(item.id, 'used'));
+    card.querySelector('[data-action="finish"]').addEventListener('click', () => requestMarkFinished(item.id, 'used'));
     card.querySelector('[data-action="whatsapp"]').addEventListener('click', () => shareSingleWhatsApp(item, st));
     card.querySelector('[data-action="sticker"]').addEventListener('click', () => openStickerForItem(item));
     card.querySelector('[data-action="edit"]').addEventListener('click', () => openItemModal(item));
@@ -871,13 +869,51 @@
   }
 
   // ---------- Item Actions ----------
+  let pendingSoldAction = null;
+
+  function requestMarkFinished(id, outcome = 'used') {
+    const acct = getActiveAccount();
+    const item = acct.items.find((i) => i.id === id);
+    if (!item) return;
+
+    const shop = isShop(acct);
+    const qty = Number(item.qty || 1);
+    const totalPrice = Number(item.price || 0) * qty;
+    const catIcon = CATEGORY_ICONS[item.category] || '📦';
+    pendingSoldAction = { id, outcome };
+
+    if (currentLang === 'hi') {
+      $('confirmSoldTitle').textContent = shop ? '✅ बिकने की पुष्टि करें' : '✅ समाप्त करने की पुष्टि करें';
+      $('confirmSoldMessage').textContent = shop
+        ? `क्या "${item.name}" को बिका हुआ (Sold) मानकर सेव्ड हिस्ट्री में भेजें?`
+        : `क्या "${item.name}" को इस्तेमाल हो चुका मानकर हिस्ट्री में भेजें?`;
+      $('btnCancelSoldAction').textContent = 'रद्द करें';
+      $('btnConfirmSoldAction').textContent = shop ? 'हाँ, बिक गया' : 'हाँ, हो गया';
+    } else {
+      $('confirmSoldTitle').textContent = shop ? '✅ Confirm Mark Sold' : '✅ Confirm Mark Finished';
+      $('confirmSoldMessage').textContent = shop
+        ? `Mark "${item.name}" as sold and move it to Saved History?`
+        : `Mark "${item.name}" as finished and move it to History?`;
+      $('btnCancelSoldAction').textContent = 'Cancel';
+      $('btnConfirmSoldAction').textContent = shop ? 'Yes, Mark Sold' : 'Yes, Mark Finished';
+    }
+
+    $('confirmSoldSummary').innerHTML = `
+      <span>${catIcon} <strong>${escapeHtml(item.category)}</strong></span>
+      <span>${currentLang === 'hi' ? 'मात्रा' : 'Qty'}: <strong>${qty}</strong></span>
+      ${totalPrice > 0 ? `<span>${currentLang === 'hi' ? 'कीमत' : 'Value'}: <strong>₹${totalPrice}</strong></span>` : ''}
+      <span>Exp: <strong>${escapeHtml(formatReadableDate(item.expiryDate))}</strong></span>
+    `;
+    openModal('confirmSoldModal');
+  }
+
   function adjustQty(id, delta) {
     const acct = getActiveAccount();
     const item = acct.items.find((i) => i.id === id);
     if (!item) return;
     const nextQty = Number(item.qty || 1) + delta;
     if (nextQty <= 0) {
-      markFinished(id, 'used');
+      requestMarkFinished(id, 'used');
       return;
     }
     item.qty = nextQty;
@@ -3126,18 +3162,33 @@
 
   // ---------- QR / Barcode Sticker Generator ----------
   function renderStickerGraphic() {
-    const name = $('stkName').value.trim() || 'Item';
+    const name = $('stkName').value.trim();
     const cat = $('stkCategory').value.trim() || 'Groceries';
-    const days = Number($('stkDays').value || 30);
+    const rawDays = $('stkDays').value.trim();
+    const days = Math.max(1, Number(rawDays) || 30);
     const price = $('stkPrice').value.trim();
+    const target = $('stkCodeGraphic');
+    target.innerHTML = '';
+
+    if (!name) {
+      $('stkPreviewTitle').textContent = currentLang === 'hi' ? 'स्टिकर प्रीव्यू' : 'QR Sticker Preview';
+      $('stkPreviewMeta').textContent = currentLang === 'hi'
+        ? 'ऊपर आइटम का नाम और दिन लिखें'
+        : 'Enter item name & shelf life above';
+      $('stkPayloadText').textContent = 'SG|<Item>|<Category>|<Days>|1|<Price>';
+      target.innerHTML = `<div class="stk-empty-hint">${
+        currentLang === 'hi'
+          ? 'आइटम का नाम लिखते ही QR कोड बन जाएगा'
+          : 'QR appears automatically when you type an item name'
+      }</div>`;
+      return;
+    }
+
     const payload = `SG|${name}|${cat}|${days}|1|${price}`;
 
     $('stkPreviewTitle').textContent = name;
     $('stkPreviewMeta').textContent = `${cat} • +${days}d${price ? ` • ₹${price}` : ''}`;
     $('stkPayloadText').textContent = payload;
-
-    const target = $('stkCodeGraphic');
-    target.innerHTML = '';
 
     if (typeof window.qrcode === 'function') {
       try {
@@ -3155,7 +3206,12 @@
   }
 
   function downloadStickerPng() {
-    const title = $('stkName').value.trim() || 'ShelfGuard Label';
+    const title = $('stkName').value.trim();
+    if (!title) {
+      showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
+      $('stkName').focus();
+      return;
+    }
     const cat = $('stkCategory').value.trim() || 'Groceries';
     const days = Number($('stkDays').value || 30);
     const price = $('stkPrice').value.trim();
@@ -3228,6 +3284,16 @@
       }
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.min(240, x + 8)}" height="54" viewBox="0 0 ${x + 8} 54">${bars}</svg>`;
+  }
+
+  function openBlankStickerModal() {
+    $('stkName').value = '';
+    $('stkCategory').value = 'Groceries';
+    $('stkDays').value = '';
+    $('stkPrice').value = '';
+    renderStickerGraphic();
+    openModal('stickerModal');
+    setTimeout(() => $('stkName').focus(), 60);
   }
 
   function openStickerForItem(item) {
@@ -4411,10 +4477,7 @@
     });
 
     $('mnavScan').addEventListener('click', () => openModal('scannerModal'));
-    $('mnavSticker').addEventListener('click', () => {
-      renderStickerGraphic();
-      openModal('stickerModal');
-    });
+    $('mnavSticker').addEventListener('click', openBlankStickerModal);
     $('mnavSettings').addEventListener('click', openSettingsModal);
 
     $('searchInput').addEventListener('input', (e) => {
@@ -4582,12 +4645,28 @@
     });
     $('btnSaveAndNext').addEventListener('click', () => handleSaveItem(true));
 
+    $('btnConfirmSoldAction').addEventListener('click', () => {
+      if (!pendingSoldAction) {
+        closeModal('confirmSoldModal');
+        return;
+      }
+      const { id, outcome } = pendingSoldAction;
+      pendingSoldAction = null;
+      closeModal('confirmSoldModal');
+      markFinished(id, outcome);
+    });
+
     // Sticker Inputs
     ['stkName', 'stkCategory', 'stkDays', 'stkPrice'].forEach((id) => {
       const ev = id === 'stkCategory' ? 'change' : 'input';
       $(id).addEventListener(ev, renderStickerGraphic);
     });
     $('btnCopyStickerCode').addEventListener('click', async () => {
+      if (!$('stkName').value.trim()) {
+        showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
+        $('stkName').focus();
+        return;
+      }
       try {
         await navigator.clipboard.writeText($('stkPayloadText').textContent);
         showToast('QR payload copied!');
@@ -4596,7 +4675,14 @@
       }
     });
     $('btnDownloadStickerPng').addEventListener('click', downloadStickerPng);
-    $('btnPrintSticker').addEventListener('click', () => window.print());
+    $('btnPrintSticker').addEventListener('click', () => {
+      if (!$('stkName').value.trim()) {
+        showToast(currentLang === 'hi' ? 'पहले आइटम का नाम लिखें।' : 'Please enter Item Name first.');
+        $('stkName').focus();
+        return;
+      }
+      window.print();
+    });
 
     // Settings
     $('settingsForm').addEventListener('submit', (e) => {
@@ -4751,8 +4837,7 @@
         } else if (action === 'export') {
           openExportModal('all');
         } else if (action === 'sticker') {
-          renderStickerGraphic();
-          openModal('stickerModal');
+          openBlankStickerModal();
         } else if (action === 'switch') {
           openAccountSwitcherModal();
         } else if (action === 'pro') {

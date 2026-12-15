@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=52" />
+  <link rel="stylesheet" href="./styles.css?v=53" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -599,7 +599,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label for="stkName">Item Name</label>
-            <input type="text" id="stkName" value="Spice Jar / Stock" />
+            <input type="text" id="stkName" value="" placeholder="e.g. Milk, Spice Jar, Syrup" autocomplete="off" />
           </div>
           <div class="form-group">
             <label for="stkCategory">Category</label>
@@ -616,18 +616,18 @@
           </div>
           <div class="form-group">
             <label for="stkDays">Shelf Life (Days)</label>
-            <input type="number" id="stkDays" value="30" min="1" />
+            <input type="number" id="stkDays" value="" placeholder="e.g. 30" min="1" />
           </div>
           <div class="form-group">
             <label for="stkPrice">Price (₹)</label>
-            <input type="number" id="stkPrice" value="120" min="0" />
+            <input type="number" id="stkPrice" value="" placeholder="Optional (e.g. 120)" min="0" />
           </div>
         </div>
         <div class="sticker-preview" id="stickerPreview">
           <div class="sticker-card" id="printableSticker">
-            <strong id="stkPreviewTitle">Spice Jar / Stock</strong>
+            <strong id="stkPreviewTitle">QR Sticker Preview</strong>
             <div id="stkCodeGraphic" class="stk-graphic"></div>
-            <small id="stkPreviewMeta">Category: Groceries • +30d • ₹120</small>
+            <small id="stkPreviewMeta">Enter item name &amp; shelf life above</small>
             <code id="stkPayloadText" class="stk-payload"></code>
           </div>
         </div>
@@ -1165,6 +1165,24 @@
     </div>
   </div>
 
+  <!-- Confirm Sold / Finished Modal (prevents accidental one-tap completion) -->
+  <div class="modal hidden" id="confirmSoldModal" role="dialog" aria-modal="true" aria-labelledby="confirmSoldTitle">
+    <div class="modal-card modal-card-narrow confirm-sold-card">
+      <div class="modal-header">
+        <h2 id="confirmSoldTitle">✅ Confirm Mark Sold</h2>
+        <button type="button" class="close-btn" data-close="confirmSoldModal">&times;</button>
+      </div>
+      <div class="modal-body confirm-sold-body">
+        <p id="confirmSoldMessage" class="confirm-sold-msg"></p>
+        <div id="confirmSoldSummary" class="confirm-sold-summary"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" id="btnCancelSoldAction" data-close="confirmSoldModal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btnConfirmSoldAction">Yes, Mark Sold</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast with Undo -->
   <div class="toast hidden" id="toast">
     <span id="toastMessage">Saved!</span>
@@ -1174,8 +1192,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=52" defer></script>
-  <script src="./cloud.js?v=52" defer></script>
-  <script src="./app.js?v=52" defer></script>
+  <script src="./config.js?v=53" defer></script>
+  <script src="./cloud.js?v=53" defer></script>
+  <script src="./app.js?v=53" defer></script>
 </body>
 </html>
