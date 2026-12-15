@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=51" />
+  <link rel="stylesheet" href="./styles.css?v=52" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -783,43 +783,6 @@
           <label for="setWhatsapp">WhatsApp Number (Required) *</label>
           <input type="tel" id="setWhatsapp" required placeholder="91XXXXXXXXXX" />
         </div>
-        <div class="form-group full shop-only hidden" id="shopDiscountRulesSection">
-          <div class="rules-section-head">
-            <strong>🏷️ Store Discount Eligibility Rules</strong>
-            <button type="button" class="btn btn-sm btn-outline" id="btnResetDiscountRules">↺ Reset Defaults</button>
-          </div>
-          <p class="muted-note" style="margin:2px 0 8px;">Set when items become eligible for store discounts (defaults keep &ge;7d left and close offers 3d before expiry).</p>
-          <div class="rules-grid">
-            <label class="rule-field">
-              <span>Min Days Left Floor</span>
-              <input type="number" id="ruleMinDaysLeft" min="0" max="60" value="7" />
-            </label>
-            <label class="rule-field">
-              <span>Stop Offer Days Before Exp</span>
-              <input type="number" id="ruleOfferCutoffDays" min="0" max="30" value="3" />
-            </label>
-            <label class="rule-field">
-              <span>Small Qty (&lt; N units)</span>
-              <input type="number" id="ruleLowQtyMax" min="1" max="100" value="5" />
-            </label>
-            <label class="rule-field">
-              <span>Small Qty Window (Days)</span>
-              <input type="number" id="ruleLowMaxDays" min="1" max="180" value="15" />
-            </label>
-            <label class="rule-field">
-              <span>Medium Qty Window (Days)</span>
-              <input type="number" id="ruleMedMaxDays" min="1" max="180" value="30" />
-            </label>
-            <label class="rule-field">
-              <span>Large Qty (&gt; N units)</span>
-              <input type="number" id="ruleHighQtyMin" min="2" max="500" value="20" />
-            </label>
-            <label class="rule-field">
-              <span>Large Qty Window (Days)</span>
-              <input type="number" id="ruleHighMaxDays" min="1" max="365" value="62" />
-            </label>
-          </div>
-        </div>
         <div class="form-actions full">
           <button type="button" class="btn btn-danger-outline btn-sm" id="btnDeleteAccount">Delete Account</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnClearAccount">Clear Items</button>
@@ -897,6 +860,7 @@
     <div class="drawer-nav">
       <button type="button" class="drawer-item" data-drawer-action="items"><span>📦</span><span data-i18n="drawer_items">All Items</span></button>
       <button type="button" class="drawer-item shop-only hidden" data-drawer-action="clearance"><span>🏷️</span><span data-i18n="drawer_clearance">Clearance Deals (Share)</span></button>
+      <button type="button" class="drawer-item shop-only hidden" data-drawer-action="discount-rules"><span>🛠️</span><span data-i18n="drawer_discount_rules">Discount Offer Rules</span></button>
       <button type="button" class="drawer-item" data-drawer-action="analytics"><span>📅</span><span data-i18n="drawer_analytics">Savings &amp; Calendar</span></button>
       <button type="button" class="drawer-item" data-drawer-action="sticker"><span>🏷️</span><span data-i18n="drawer_sticker">Create QR Sticker</span></button>
       <button type="button" class="drawer-item" data-drawer-action="import"><span>📥</span><span data-i18n="drawer_import">Import Items (Excel / CSV)</span></button>
@@ -1126,6 +1090,81 @@
     </div>
   </div>
 
+  <!-- Dedicated Shopkeeper Discount Offer Rules Modal -->
+  <div class="modal hidden" id="discountRulesModal" role="dialog" aria-modal="true" aria-labelledby="discountRulesTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="discountRulesTitle">🛠️ Discount Offer Rules (Shop)</h2>
+        <button type="button" class="close-btn" data-close="discountRulesModal">&times;</button>
+      </div>
+      <form id="discountRulesForm" class="modal-body export-modal-body">
+        <p class="muted-note" id="discountRulesSubtitle" style="margin:0;">
+          Set simple rules for when stock appears in Discount Offers. Leave defaults or change anytime.
+        </p>
+
+        <div class="rule-group-card">
+          <strong class="rule-group-title" id="ruleGrpHighTitle">📦 Heavy Stock (Too many pieces left)</strong>
+          <div class="rules-grid">
+            <label class="rule-field">
+              <span id="lblHighQtyMin">When stock is more than (pcs)</span>
+              <input type="number" id="ruleHighQtyMin" min="2" max="500" value="20" />
+            </label>
+            <label class="rule-field">
+              <span id="lblHighMaxDays">Start offer within (days of expiry)</span>
+              <input type="number" id="ruleHighMaxDays" min="1" max="365" value="62" />
+            </label>
+          </div>
+        </div>
+
+        <div class="rule-group-card">
+          <strong class="rule-group-title" id="ruleGrpMedTitle">🛒 Normal Stock</strong>
+          <div class="rules-grid">
+            <label class="rule-field" style="grid-column: 1 / -1;">
+              <span id="lblMedMaxDays">Start offer within (days of expiry)</span>
+              <input type="number" id="ruleMedMaxDays" min="1" max="180" value="30" />
+            </label>
+          </div>
+        </div>
+
+        <div class="rule-group-card">
+          <strong class="rule-group-title" id="ruleGrpLowTitle">🛍️ Small / Remaining Stock</strong>
+          <div class="rules-grid">
+            <label class="rule-field">
+              <span id="lblLowQtyMax">When stock left is less than (pcs)</span>
+              <input type="number" id="ruleLowQtyMax" min="1" max="100" value="5" />
+            </label>
+            <label class="rule-field">
+              <span id="lblLowMaxDays">Start offer within (days of expiry)</span>
+              <input type="number" id="ruleLowMaxDays" min="1" max="180" value="15" />
+            </label>
+          </div>
+        </div>
+
+        <div class="rule-group-card">
+          <strong class="rule-group-title" id="ruleGrpSafetyTitle">⏳ Safety &amp; Last Offer Date (Customer Trust)</strong>
+          <div class="rules-grid">
+            <label class="rule-field">
+              <span id="lblMinDaysLeft">Stop showing discount if fewer than (days) left</span>
+              <input type="number" id="ruleMinDaysLeft" min="0" max="60" value="7" />
+            </label>
+            <label class="rule-field">
+              <span id="lblOfferCutoffDays">Close offer (days) before actual expiry</span>
+              <input type="number" id="ruleOfferCutoffDays" min="0" max="30" value="3" />
+            </label>
+          </div>
+        </div>
+
+        <div class="rule-preview-box" id="discountRulesLivePreview"></div>
+
+        <div class="form-actions full">
+          <button type="button" class="btn btn-outline btn-sm" id="btnResetDiscountRules">↺ Default Rules</button>
+          <button type="button" class="btn btn-outline" data-close="discountRulesModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveDiscountRules">💾 Save Offer Rules</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast with Undo -->
   <div class="toast hidden" id="toast">
     <span id="toastMessage">Saved!</span>
@@ -1135,8 +1174,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=51" defer></script>
-  <script src="./cloud.js?v=51" defer></script>
-  <script src="./app.js?v=51" defer></script>
+  <script src="./config.js?v=52" defer></script>
+  <script src="./cloud.js?v=52" defer></script>
+  <script src="./app.js?v=52" defer></script>
 </body>
 </html>

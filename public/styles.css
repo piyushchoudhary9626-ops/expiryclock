@@ -2391,6 +2391,32 @@ body {
   padding: 6px;
 }
 
+.rule-group-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rule-group-title {
+  font-size: 0.84rem;
+  color: var(--text);
+}
+
+.rule-preview-box {
+  background: var(--primary-soft);
+  border: 1px solid rgba(13, 148, 136, 0.35);
+  color: var(--text);
+  border-radius: 11px;
+  padding: 9px 12px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
 @media (max-width: 520px) {
   .rules-grid {
     grid-template-columns: 1fr;

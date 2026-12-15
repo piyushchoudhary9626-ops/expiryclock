@@ -4375,17 +4375,7 @@
 
     $('btnOpenExport').addEventListener('click', () => openExportModal('all'));
 
-    function populateDiscountRulesInputs(rules) {
-      if ($('ruleMinDaysLeft')) $('ruleMinDaysLeft').value = String(rules.minDaysLeft);
-      if ($('ruleOfferCutoffDays')) $('ruleOfferCutoffDays').value = String(rules.offerCutoffDays);
-      if ($('ruleLowQtyMax')) $('ruleLowQtyMax').value = String(rules.lowQtyMax);
-      if ($('ruleLowMaxDays')) $('ruleLowMaxDays').value = String(rules.lowMaxDays);
-      if ($('ruleMedMaxDays')) $('ruleMedMaxDays').value = String(rules.medMaxDays);
-      if ($('ruleHighQtyMin')) $('ruleHighQtyMin').value = String(rules.highQtyMin);
-      if ($('ruleHighMaxDays')) $('ruleHighMaxDays').value = String(rules.highMaxDays);
-    }
-
-    function openSettingsModal(focusDiscountRules = false) {
+    function openSettingsModal() {
       const acct = getActiveAccount();
       if (!acct) return;
       $('setAccountNameLabel').textContent = isShopAccount() ? 'Shop / Business Name' : 'Home / Personal Name';
@@ -4393,14 +4383,7 @@
       $('setDefaultRemind').value = acct.defaultReminderDays || (isShopAccount() ? 15 : 3);
       $('setAlertTime').value = acct.alertTime || '09:00';
       $('setWhatsapp').value = acct.whatsappNumber || '';
-      populateDiscountRulesInputs(getDiscountRules(acct));
       openModal('settingsModal');
-      if (focusDiscountRules && $('shopDiscountRulesSection')) {
-        setTimeout(() => {
-          $('shopDiscountRulesSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
-          if ($('ruleMinDaysLeft')) $('ruleMinDaysLeft').focus();
-        }, 80);
-      }
     }
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -4637,29 +4620,36 @@
       acct.defaultReminderDays = Math.max(1, Number($('setDefaultRemind').value || (isShopAccount() ? 15 : 3)));
       acct.alertTime = $('setAlertTime').value || '09:00';
       acct.whatsappNumber = phone;
-      if (isShopAccount()) {
-        const updatedRules = normalizeDiscountRules({
-          minDaysLeft: $('ruleMinDaysLeft')?.value,
-          offerCutoffDays: $('ruleOfferCutoffDays')?.value,
-          lowQtyMax: $('ruleLowQtyMax')?.value,
-          lowMaxDays: $('ruleLowMaxDays')?.value,
-          medMaxDays: $('ruleMedMaxDays')?.value,
-          highQtyMin: $('ruleHighQtyMin')?.value,
-          highMaxDays: $('ruleHighMaxDays')?.value,
-        });
-        acct.discountRules = updatedRules;
-        try {
-          localStorage.setItem(`sg_discount_rules_${acct.id}`, JSON.stringify(updatedRules));
-        } catch {
-          // ignore storage quota errors
-        }
-      }
       saveStore();
       closeModal('settingsModal');
       render();
       showToast(`${acct.accountName} settings saved!`);
-      if (returnToClearanceAfterSettings) {
-        returnToClearanceAfterSettings = false;
+    });
+
+    // Dedicated Discount Offer Rules Modal
+    ['ruleMinDaysLeft', 'ruleOfferCutoffDays', 'ruleLowQtyMax', 'ruleLowMaxDays', 'ruleMedMaxDays', 'ruleHighQtyMin', 'ruleHighMaxDays'].forEach((id) => {
+      if ($(id)) {
+        $(id).addEventListener('input', updateDiscountRulesPreview);
+      }
+    });
+
+    $('discountRulesForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const acct = getActiveAccount();
+      if (!acct) return;
+      const updatedRules = readDiscountRulesFromModal();
+      acct.discountRules = updatedRules;
+      try {
+        localStorage.setItem(`sg_discount_rules_${acct.id}`, JSON.stringify(updatedRules));
+      } catch {
+        // ignore storage quota errors
+      }
+      saveStore();
+      closeModal('discountRulesModal');
+      render();
+      showToast(currentLang === 'hi' ? 'डिस्काउंट ऑफ़र नियम सेव हो गए!' : 'Discount offer rules saved!');
+      if (returnToClearanceAfterRules) {
+        returnToClearanceAfterRules = false;
         openClearanceModal();
       }
     });
@@ -4667,7 +4657,8 @@
     if ($('btnResetDiscountRules')) {
       $('btnResetDiscountRules').addEventListener('click', () => {
         populateDiscountRulesInputs(normalizeDiscountRules(null));
-        showToast('Default discount rules restored (click Save Settings to apply).');
+        updateDiscountRulesPreview();
+        showToast(currentLang === 'hi' ? 'डिफ़ॉल्ट नियम भर दिए गए — नीचे Save दबाएं।' : 'Default rules filled — tap Save Offer Rules.');
       });
     }
 
@@ -4753,6 +4744,8 @@
           openImportModal();
         } else if (action === 'clearance') {
           openClearanceModal();
+        } else if (action === 'discount-rules') {
+          openDiscountRulesModal(false);
         } else if (action === 'analytics') {
           openAnalyticsModal();
         } else if (action === 'export') {
@@ -4951,11 +4944,7 @@
     // Clearance Deal Studio
     $('btnBannerClearance').addEventListener('click', () => openClearanceModal());
     if ($('btnClearanceOpenRules')) {
-      $('btnClearanceOpenRules').addEventListener('click', () => {
-        returnToClearanceAfterSettings = true;
-        closeModal('clearanceModal');
-        openSettingsModal(true);
-      });
+      $('btnClearanceOpenRules').addEventListener('click', () => openDiscountRulesModal(true));
     }
     document.querySelectorAll('#clearanceDiscountPills [data-discount]').forEach((chip) => {
       chip.addEventListener('click', () => {
@@ -5027,6 +5016,7 @@
     en: {
       drawer_items: 'All Items',
       drawer_clearance: 'Clearance Deals (Share)',
+      drawer_discount_rules: 'Discount Offer Rules',
       drawer_analytics: 'Savings & Calendar',
       drawer_sticker: 'Create QR Sticker',
       drawer_import: 'Import Items (Excel / CSV)',
@@ -5063,6 +5053,7 @@
     hi: {
       drawer_items: 'सभी आइटम',
       drawer_clearance: 'सेल ऑफ़र (WhatsApp शेयर)',
+      drawer_discount_rules: 'डिस्काउंट ऑफ़र नियम',
       drawer_analytics: 'मासिक बचत और कैलेंडर',
       drawer_sticker: 'QR स्टिकर बनाएं',
       drawer_import: 'एक्सेल / CSV इम्पोर्ट',
@@ -5666,7 +5657,70 @@
   }
 
   // ---------- Special Store Offer Studio (WhatsApp Status / Customer Offer) ----------
-  let returnToClearanceAfterSettings = false;
+  let returnToClearanceAfterRules = false;
+
+  function readDiscountRulesFromModal() {
+    return normalizeDiscountRules({
+      minDaysLeft: $('ruleMinDaysLeft')?.value,
+      offerCutoffDays: $('ruleOfferCutoffDays')?.value,
+      lowQtyMax: $('ruleLowQtyMax')?.value,
+      lowMaxDays: $('ruleLowMaxDays')?.value,
+      medMaxDays: $('ruleMedMaxDays')?.value,
+      highQtyMin: $('ruleHighQtyMin')?.value,
+      highMaxDays: $('ruleHighMaxDays')?.value,
+    });
+  }
+
+  function populateDiscountRulesInputs(rules) {
+    if ($('ruleMinDaysLeft')) $('ruleMinDaysLeft').value = String(rules.minDaysLeft);
+    if ($('ruleOfferCutoffDays')) $('ruleOfferCutoffDays').value = String(rules.offerCutoffDays);
+    if ($('ruleLowQtyMax')) $('ruleLowQtyMax').value = String(rules.lowQtyMax);
+    if ($('ruleLowMaxDays')) $('ruleLowMaxDays').value = String(rules.lowMaxDays);
+    if ($('ruleMedMaxDays')) $('ruleMedMaxDays').value = String(rules.medMaxDays);
+    if ($('ruleHighQtyMin')) $('ruleHighQtyMin').value = String(rules.highQtyMin);
+    if ($('ruleHighMaxDays')) $('ruleHighMaxDays').value = String(rules.highMaxDays);
+  }
+
+  function updateDiscountRulesPreview() {
+    const el = $('discountRulesLivePreview');
+    if (!el) return;
+    const r = readDiscountRulesFromModal();
+    el.textContent =
+      currentLang === 'hi'
+        ? `नियम प्रीव्यू: >${r.highQtyMin} पीस पर ${r.highMaxDays} दिन पहले से • ${r.lowQtyMax}–${r.highQtyMin} पीस पर ${r.medMaxDays} दिन पहले से • <${r.lowQtyMax} पीस पर ${r.lowMaxDays} दिन पहले से • ${r.minDaysLeft} दिन से कम बचे पर ऑफ़र बंद • ग्राहक को एक्सपायरी से ${r.offerCutoffDays} दिन पहले तक की वैलिडिटी दिखेगी।`
+        : `Preview: >${r.highQtyMin} pcs shows ${r.highMaxDays}d before expiry • ${r.lowQtyMax}–${r.highQtyMin} pcs shows ${r.medMaxDays}d before • <${r.lowQtyMax} pcs shows ${r.lowMaxDays}d before • Hidden if <${r.minDaysLeft}d left • Offer closes ${r.offerCutoffDays}d before expiry.`;
+  }
+
+  function openDiscountRulesModal(fromClearance = false) {
+    const acct = getActiveAccount();
+    if (!acct) return;
+    returnToClearanceAfterRules = Boolean(fromClearance);
+    if (fromClearance) closeModal('clearanceModal');
+
+    const hi = currentLang === 'hi';
+    if ($('discountRulesTitle')) $('discountRulesTitle').textContent = hi ? '🛠️ दुकान डिस्काउंट ऑफ़र नियम' : '🛠️ Discount Offer Rules (Shop)';
+    if ($('discountRulesSubtitle')) {
+      $('discountRulesSubtitle').textContent = hi
+        ? 'तय करें कि किस स्टॉक पर कब से डिस्काउंट ऑफ़र दिखे। बदलाव न करें तो डिफ़ॉल्ट नियम लागू रहेंगे।'
+        : 'Set simple rules for when stock appears in Discount Offers. Leave defaults or change anytime.';
+    }
+    if ($('ruleGrpHighTitle')) $('ruleGrpHighTitle').textContent = hi ? '📦 ज़्यादा स्टॉक (जब माल ज़्यादा बचा हो)' : '📦 Heavy Stock (Many pieces left)';
+    if ($('lblHighQtyMin')) $('lblHighQtyMin').textContent = hi ? 'जब स्टॉक इतने पीस से ज़्यादा हो' : 'When stock is more than (pcs)';
+    if ($('lblHighMaxDays')) $('lblHighMaxDays').textContent = hi ? 'एक्सपायरी से कितने दिन पहले ऑफ़र दिखे' : 'Start offer within (days of expiry)';
+    if ($('ruleGrpMedTitle')) $('ruleGrpMedTitle').textContent = hi ? '🛒 सामान्य स्टॉक (बीच की मात्रा)' : '🛒 Normal Stock';
+    if ($('lblMedMaxDays')) $('lblMedMaxDays').textContent = hi ? 'एक्सपायरी से कितने दिन पहले ऑफ़र दिखे' : 'Start offer within (days of expiry)';
+    if ($('ruleGrpLowTitle')) $('ruleGrpLowTitle').textContent = hi ? '🛍️ कम स्टॉक (जब थोड़ा माल बचा हो)' : '🛍️ Small / Remaining Stock';
+    if ($('lblLowQtyMax')) $('lblLowQtyMax').textContent = hi ? 'जब स्टॉक इतने पीस से कम बचा हो' : 'When stock left is less than (pcs)';
+    if ($('lblLowMaxDays')) $('lblLowMaxDays').textContent = hi ? 'एक्सपायरी से कितने दिन पहले ऑफ़र दिखे' : 'Start offer within (days of expiry)';
+    if ($('ruleGrpSafetyTitle')) $('ruleGrpSafetyTitle').textContent = hi ? '⏳ सुरक्षा सीमा और अंतिम तारीख' : '⏳ Safety & Last Offer Date';
+    if ($('lblMinDaysLeft')) $('lblMinDaysLeft').textContent = hi ? 'इतने दिन से कम बचे हों तो डिस्काउंट में न दिखाएं' : 'Hide from discount if fewer than (days) left';
+    if ($('lblOfferCutoffDays')) $('lblOfferCutoffDays').textContent = hi ? 'असली एक्सपायरी से कितने दिन पहले ऑफ़र बंद हो' : 'Close offer (days) before actual expiry';
+    if ($('btnSaveDiscountRules')) $('btnSaveDiscountRules').textContent = hi ? '💾 ऑफ़र नियम सेव करें' : '💾 Save Offer Rules';
+
+    populateDiscountRulesInputs(getDiscountRules(acct));
+    updateDiscountRulesPreview();
+    openModal('discountRulesModal');
+  }
 
   function normalizeDiscountRules(raw) {
     const numOr = (val, fallback, min, max) => {
@@ -5806,11 +5860,7 @@
           ${currentLang === 'hi' ? '⚙️ डिस्काउंट नियम सेट / बदलाव करें' : '⚙️ Set / Modify Discount Rules'}
         </button>
       `;
-      box.querySelector('#btnEmptySetDiscountRules').addEventListener('click', () => {
-        returnToClearanceAfterSettings = true;
-        closeModal('clearanceModal');
-        openSettingsModal(true);
-      });
+      box.querySelector('#btnEmptySetDiscountRules').addEventListener('click', () => openDiscountRulesModal(true));
       list.appendChild(box);
       $('clearanceMessageInput').value = '';
       return;
