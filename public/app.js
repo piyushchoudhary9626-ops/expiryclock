@@ -822,7 +822,7 @@
     card.querySelector('[data-action="whatsapp"]').addEventListener('click', () => shareSingleWhatsApp(item, st));
     card.querySelector('[data-action="sticker"]').addEventListener('click', () => openStickerForItem(item));
     card.querySelector('[data-action="edit"]').addEventListener('click', () => openItemModal(item));
-    card.querySelector('[data-action="delete"]').addEventListener('click', () => removeItem(item.id));
+    card.querySelector('[data-action="delete"]').addEventListener('click', () => requestRemoveItem(item.id));
     return card;
   }
 
@@ -859,17 +859,31 @@
         manualExpiryText: 'Re-adding from history — enter the expiry date printed on this pack.',
       });
     });
-    card.querySelector('[data-action="purge"]').addEventListener('click', () => {
-      const acct = getActiveAccount();
-      acct.history = acct.history.filter((h) => h.id !== entry.id);
-      saveStore();
-      render();
-    });
+    card.querySelector('[data-action="purge"]').addEventListener('click', () => requestPurgeHistoryEntry(entry));
     return card;
   }
 
-  // ---------- Item Actions ----------
+  // ---------- Item Actions & Confirmations ----------
   let pendingSoldAction = null;
+  let pendingConfirmAction = null;
+
+  function openConfirmDialog({ title, message, summaryHtml = '', confirmText = 'Confirm', cancelText = '', danger = false, onConfirm }) {
+    const hi = currentLang === 'hi';
+    $('confirmSoldTitle').textContent = title;
+    $('confirmSoldMessage').textContent = message;
+    const sumEl = $('confirmSoldSummary');
+    if (sumEl) {
+      sumEl.innerHTML = summaryHtml;
+      sumEl.classList.toggle('hidden', !summaryHtml);
+    }
+    $('btnCancelSoldAction').textContent = cancelText || (hi ? 'रद्द करें' : 'Cancel');
+    const confirmBtn = $('btnConfirmSoldAction');
+    confirmBtn.textContent = confirmText;
+    confirmBtn.classList.toggle('btn-danger-solid', Boolean(danger));
+    confirmBtn.classList.toggle('btn-primary', !danger);
+    pendingConfirmAction = onConfirm || null;
+    openModal('confirmSoldModal');
+  }
 
   function requestMarkFinished(id, outcome = 'used') {
     const acct = getActiveAccount();
@@ -880,32 +894,89 @@
     const qty = Number(item.qty || 1);
     const totalPrice = Math.round(Number(item.price || 0) * qty * 100) / 100;
     const catIcon = CATEGORY_ICONS[item.category] || '📦';
+    const qtyLabel = `${qty}${item.unit && item.unit !== 'pcs' ? ` ${escapeHtml(item.unit)}` : ''}`;
     pendingSoldAction = { id, outcome };
 
-    if (currentLang === 'hi') {
-      $('confirmSoldTitle').textContent = shop ? '✅ बिकने की पुष्टि करें' : '✅ समाप्त करने की पुष्टि करें';
-      $('confirmSoldMessage').textContent = shop
-        ? `क्या "${item.name}" को बिका हुआ (Sold) मानकर सेव्ड हिस्ट्री में भेजें?`
-        : `क्या "${item.name}" को इस्तेमाल हो चुका मानकर हिस्ट्री में भेजें?`;
-      $('btnCancelSoldAction').textContent = 'रद्द करें';
-      $('btnConfirmSoldAction').textContent = shop ? 'हाँ, बिक गया' : 'हाँ, हो गया';
-    } else {
-      $('confirmSoldTitle').textContent = shop ? '✅ Confirm Mark Sold' : '✅ Confirm Mark Finished';
-      $('confirmSoldMessage').textContent = shop
-        ? `Mark "${item.name}" as sold and move it to Saved History?`
-        : `Mark "${item.name}" as finished and move it to History?`;
-      $('btnCancelSoldAction').textContent = 'Cancel';
-      $('btnConfirmSoldAction').textContent = shop ? 'Yes, Mark Sold' : 'Yes, Mark Finished';
-    }
+    const hi = currentLang === 'hi';
+    openConfirmDialog({
+      title: hi
+        ? (shop ? '✅ बिकने की पुष्टि करें' : '✅ समाप्त करने की पुष्टि करें')
+        : (shop ? '✅ Confirm Mark Sold' : '✅ Confirm Mark Finished'),
+      message: hi
+        ? (shop
+            ? `क्या "${item.name}" को बिका हुआ (Sold) मानकर सेव्ड हिस्ट्री में भेजें?`
+            : `क्या "${item.name}" को इस्तेमाल हो चुका मानकर हिस्ट्री में भेजें?`)
+        : (shop
+            ? `Mark "${item.name}" as sold and move it to Saved History?`
+            : `Mark "${item.name}" as finished and move it to History?`),
+      summaryHtml: `
+        <span>${catIcon} <strong>${escapeHtml(item.category)}</strong></span>
+        <span>${hi ? 'मात्रा' : 'Qty'}: <strong>${qtyLabel}</strong></span>
+        ${totalPrice > 0 ? `<span>${hi ? 'कीमत' : 'Value'}: <strong>₹${totalPrice}</strong></span>` : ''}
+        <span>Exp: <strong>${escapeHtml(formatReadableDate(item.expiryDate))}</strong></span>
+      `,
+      confirmText: hi ? (shop ? 'हाँ, बिक गया' : 'हाँ, हो गया') : (shop ? 'Yes, Mark Sold' : 'Yes, Mark Finished'),
+      danger: false,
+      onConfirm: () => {
+        pendingSoldAction = null;
+        markFinished(id, outcome);
+      },
+    });
+  }
 
+  function requestRemoveItem(id) {
+    const acct = getActiveAccount();
+    const item = acct?.items.find((i) => i.id === id);
+    if (!item) return;
+    const hi = currentLang === 'hi';
+    const qty = Number(item.qty || 1);
     const qtyLabel = `${qty}${item.unit && item.unit !== 'pcs' ? ` ${escapeHtml(item.unit)}` : ''}`;
-    $('confirmSoldSummary').innerHTML = `
-      <span>${catIcon} <strong>${escapeHtml(item.category)}</strong></span>
-      <span>${currentLang === 'hi' ? 'मात्रा' : 'Qty'}: <strong>${qtyLabel}</strong></span>
-      ${totalPrice > 0 ? `<span>${currentLang === 'hi' ? 'कीमत' : 'Value'}: <strong>₹${totalPrice}</strong></span>` : ''}
-      <span>Exp: <strong>${escapeHtml(formatReadableDate(item.expiryDate))}</strong></span>
-    `;
-    openModal('confirmSoldModal');
+    const totalPrice = Math.round(Number(item.price || 0) * qty * 100) / 100;
+    const catIcon = CATEGORY_ICONS[item.category] || '📦';
+    openConfirmDialog({
+      title: hi ? '🗑️ आइटम हटाने की पुष्टि करें' : '🗑️ Confirm Delete Item',
+      message: hi
+        ? `क्या आप "${item.name}" को लिस्ट से हटाना चाहते हैं?`
+        : `Are you sure you want to delete "${item.name}" from your list?`,
+      summaryHtml: `
+        <span>${catIcon} <strong>${escapeHtml(item.category)}</strong></span>
+        <span>${hi ? 'मात्रा' : 'Qty'}: <strong>${qtyLabel}</strong></span>
+        ${totalPrice > 0 ? `<span>${hi ? 'कीमत' : 'Value'}: <strong>₹${totalPrice}</strong></span>` : ''}
+        <span>Exp: <strong>${escapeHtml(formatReadableDate(item.expiryDate))}</strong></span>
+      `,
+      confirmText: hi ? 'हाँ, हटाएं' : 'Yes, Delete Item',
+      danger: true,
+      onConfirm: () => removeItem(id),
+    });
+  }
+
+  function requestPurgeHistoryEntry(entry) {
+    if (!entry) return;
+    const hi = currentLang === 'hi';
+    const qty = Number(entry.qty || 1);
+    const qtyLabel = `${qty}${entry.unit && entry.unit !== 'pcs' ? ` ${escapeHtml(entry.unit)}` : ''}`;
+    const totalPrice = Math.round(Number(entry.price || 0) * qty * 100) / 100;
+    openConfirmDialog({
+      title: hi ? '🗑️ हिस्ट्री से हटाने की पुष्टि करें' : '🗑️ Delete History Entry?',
+      message: hi
+        ? `क्या "${entry.name}" को हिस्ट्री से हमेशा के लिए हटा दें? (यह वापस नहीं आ सकेगा)`
+        : `Permanently delete "${entry.name}" from history? This cannot be undone.`,
+      summaryHtml: `
+        <span><strong>${escapeHtml(entry.category || 'Other')}</strong></span>
+        <span>${hi ? 'मात्रा' : 'Qty'}: <strong>${qtyLabel}</strong></span>
+        ${totalPrice > 0 ? `<span>${hi ? 'कीमत' : 'Value'}: <strong>₹${totalPrice}</strong></span>` : ''}
+      `,
+      confirmText: hi ? 'हाँ, हमेशा के लिए हटाएं' : 'Yes, Delete Permanently',
+      danger: true,
+      onConfirm: () => {
+        const acct = getActiveAccount();
+        if (!acct) return;
+        acct.history = acct.history.filter((h) => h.id !== entry.id || h.closedAt !== entry.closedAt);
+        saveStore();
+        render();
+        showToast(hi ? `"${entry.name}" हिस्ट्री से हटा दिया गया।` : `"${entry.name}" deleted from history.`);
+      },
+    });
   }
 
   function adjustQty(id, delta) {
@@ -971,15 +1042,36 @@
     const acct = getActiveAccount();
     const expired = acct.items.filter((i) => getItemStatus(i).key === 'expired');
     if (expired.length === 0) return;
-    if (!confirm(`Remove all ${expired.length} expired item(s) from ${acct.accountName}?`)) return;
 
-    const expiredIds = new Set(expired.map((i) => i.id));
-    acct.items = acct.items.filter((i) => !expiredIds.has(i.id));
-    const closedAt = new Date().toISOString();
-    expired.forEach((item) => acct.history.unshift({ ...item, outcome: 'removed', closedAt }));
-    saveStore();
-    render();
-    showToast(`Cleared ${expired.length} expired item(s).`);
+    const hi = currentLang === 'hi';
+    const totalLoss = Math.round(
+      expired.reduce((sum, i) => sum + Number(i.price || 0) * Number(i.qty || 1), 0) * 100
+    ) / 100;
+
+    openConfirmDialog({
+      title: hi ? '🧹 एक्सपायर आइटम हटाने की पुष्टि करें' : '🧹 Clear All Expired Items?',
+      message: hi
+        ? `क्या "${acct.accountName}" से सभी ${expired.length} एक्सपायर आइटम सक्रिय लिस्ट से हटाकर हिस्ट्री में भेजें?`
+        : `Remove all ${expired.length} expired item(s) from "${acct.accountName}" and move them to History?`,
+      summaryHtml: `
+        <span>${hi ? 'एक्सपायर आइटम' : 'Expired Items'}: <strong>${expired.length}</strong></span>
+        ${totalLoss > 0 ? `<span>${hi ? 'कुल मूल्य' : 'Total Value'}: <strong>₹${totalLoss}</strong></span>` : ''}
+      `,
+      confirmText: hi ? `हाँ, ${expired.length} हटाएं` : `Yes, Clear ${expired.length} Item(s)`,
+      danger: true,
+      onConfirm: () => {
+        const curAcct = getActiveAccount();
+        if (!curAcct) return;
+        const curExpired = curAcct.items.filter((i) => getItemStatus(i).key === 'expired');
+        const expiredIds = new Set(curExpired.map((i) => i.id));
+        curAcct.items = curAcct.items.filter((i) => !expiredIds.has(i.id));
+        const closedAt = new Date().toISOString();
+        curExpired.forEach((item) => curAcct.history.unshift({ ...item, outcome: 'removed', closedAt }));
+        saveStore();
+        render();
+        showToast(hi ? `${curExpired.length} एक्सपायर आइटम हटा दिए गए।` : `Cleared ${curExpired.length} expired item(s).`);
+      },
+    });
   }
 
   // ---------- Modal Helpers ----------
@@ -1000,6 +1092,11 @@
   function closeModal(id) {
     $(id).classList.add('hidden');
     if (id === 'scannerModal') stopCamera();
+    if (id === 'confirmSoldModal') {
+      pendingConfirmAction = null;
+      pendingSoldAction = null;
+    }
+    if (id === 'scanMatchModal') pendingScanMatch = null;
     syncMobileNavActive();
   }
 
@@ -5070,14 +5167,19 @@
     $('btnSaveAndNext').addEventListener('click', () => handleSaveItem(true));
 
     $('btnConfirmSoldAction').addEventListener('click', () => {
-      if (!pendingSoldAction) {
-        closeModal('confirmSoldModal');
+      closeModal('confirmSoldModal');
+      if (typeof pendingConfirmAction === 'function') {
+        const fn = pendingConfirmAction;
+        pendingConfirmAction = null;
+        pendingSoldAction = null;
+        fn();
         return;
       }
-      const { id, outcome } = pendingSoldAction;
-      pendingSoldAction = null;
-      closeModal('confirmSoldModal');
-      markFinished(id, outcome);
+      if (pendingSoldAction) {
+        const { id, outcome } = pendingSoldAction;
+        pendingSoldAction = null;
+        markFinished(id, outcome);
+      }
     });
 
     $('btnScanMatchEdit').addEventListener('click', () => {
@@ -5439,13 +5541,34 @@
 
     $('btnClearAccount').addEventListener('click', () => {
       const acct = getActiveAccount();
-      if (!confirm(`Clear all items and history in ${acct.accountName}?`)) return;
-      acct.items = [];
-      acct.history = [];
-      saveStore();
-      closeModal('settingsModal');
-      render();
-      showToast(`${acct.accountName} cleared.`);
+      if (!acct) return;
+      const hi = currentLang === 'hi';
+      if (acct.items.length === 0 && acct.history.length === 0) {
+        showToast(hi ? 'इस खाते में पहले से कोई आइटम नहीं है।' : `${acct.accountName} is already empty.`);
+        return;
+      }
+      openConfirmDialog({
+        title: hi ? '🧹 सभी आइटम हटाने की पुष्टि करें' : '🧹 Clear All Items & History?',
+        message: hi
+          ? `क्या आप "${acct.accountName}" के सभी सक्रिय आइटम और पूरी हिस्ट्री को हमेशा के लिए खाली करना चाहते हैं?`
+          : `Are you sure you want to permanently clear all items and history in "${acct.accountName}"?`,
+        summaryHtml: `
+          <span>${hi ? 'सक्रिय आइटम' : 'Active Items'}: <strong>${acct.items.length}</strong></span>
+          <span>${hi ? 'हिस्ट्री' : 'History'}: <strong>${acct.history.length}</strong></span>
+        `,
+        confirmText: hi ? 'हाँ, सब खाली करें' : 'Yes, Clear Everything',
+        danger: true,
+        onConfirm: () => {
+          const curAcct = getActiveAccount();
+          if (!curAcct) return;
+          curAcct.items = [];
+          curAcct.history = [];
+          saveStore();
+          closeModal('settingsModal');
+          render();
+          showToast(hi ? `${curAcct.accountName} खाली कर दिया गया।` : `${curAcct.accountName} cleared.`);
+        },
+      });
     });
 
     $('toastUndo').addEventListener('click', () => {
