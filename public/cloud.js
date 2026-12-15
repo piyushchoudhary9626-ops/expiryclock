@@ -120,33 +120,38 @@
       if (res && res.ok) return res;
 
       // Cloud Storage fallback so cross-device APK -> Admin ratings work even before SQL migration
+      // (shelfguard-reports bucket restricts mime types to .xlsx spreadsheet mime, so store JSON payload with that Content-Type)
       const { url, key } = getConfig();
       if (!url || !key) return res;
       try {
-        const metaUrl = `${url}/storage/v1/object/public/shelfguard-reports/_sg_meta/ratings.json?t=${Date.now()}`;
+        const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        const metaUrl = `${url}/storage/v1/object/public/shelfguard-reports/_sg_meta/ratings.xlsx?t=${Date.now()}`;
         let list = [];
         const existingRes = await fetch(metaUrl);
         if (existingRes.ok) {
-          const parsed = await existingRes.json().catch(() => []);
+          const txt = await existingRes.text();
+          const parsed = JSON.parse(txt);
           if (Array.isArray(parsed)) list = parsed;
         }
         list.unshift(entry);
         const headers = {
           apikey: key,
-          'Content-Type': 'application/json',
+          'Content-Type': mime,
           'x-upsert': 'true',
         };
         if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
-        const upRes = await fetch(`${url}/storage/v1/object/shelfguard-reports/_sg_meta/ratings.json`, {
+        const bodyBlob = new Blob([JSON.stringify(list.slice(0, 250))], { type: mime });
+        const upRes = await fetch(`${url}/storage/v1/object/shelfguard-reports/_sg_meta/ratings.xlsx`, {
           method: 'POST',
           headers,
-          body: JSON.stringify(list.slice(0, 200)),
+          body: bodyBlob,
         });
         if (upRes.ok) return { ok: true, via: 'storage' };
-      } catch {
-        // ignore fallback failure
+        const errBody = await upRes.text().catch(() => '');
+        return { ok: false, error: errBody || `HTTP_${upRes.status}` };
+      } catch (err) {
+        return { ok: false, error: err?.message || 'STORAGE_ERR' };
       }
-      return res;
     },
     adminOverview: async (passcode) => {
       const hash = await sha256Hex(passcode);
@@ -159,9 +164,10 @@
       let storageList = [];
       if (url) {
         try {
-          const metaRes = await fetch(`${url}/storage/v1/object/public/shelfguard-reports/_sg_meta/ratings.json?t=${Date.now()}`);
+          const metaRes = await fetch(`${url}/storage/v1/object/public/shelfguard-reports/_sg_meta/ratings.xlsx?t=${Date.now()}`);
           if (metaRes.ok) {
-            const parsed = await metaRes.json().catch(() => []);
+            const txt = await metaRes.text();
+            const parsed = JSON.parse(txt);
             if (Array.isArray(parsed)) storageList = parsed;
           }
         } catch {

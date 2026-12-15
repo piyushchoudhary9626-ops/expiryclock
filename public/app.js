@@ -4091,9 +4091,8 @@
   }
 
   function openRateAppModal() {
-    const saved = Number(localStorage.getItem('sg_user_rating') || 5);
-    setSelectedStars(saved);
-    $('rateFeedbackInput').value = localStorage.getItem('sg_user_feedback') || '';
+    setSelectedStars(5);
+    $('rateFeedbackInput').value = '';
     const playUrl = String(window.SHELFGUARD_CONFIG?.PLAY_STORE_URL || '').trim();
     const playBtn = $('btnRatePlayStore');
     if (playBtn) {
@@ -5456,14 +5455,20 @@
     $('btnPayGoPro').addEventListener('click', handleProCheckout);
 
     $('btnSubmitAppRating').addEventListener('click', async () => {
+      const btn = $('btnSubmitAppRating');
+      const origText = btn ? btn.textContent : '';
       const feedback = $('rateFeedbackInput').value.trim();
       const acct = getActiveAccount();
-      localStorage.setItem('sg_user_rating', String(selectedAppRating));
-      localStorage.setItem('sg_user_feedback', feedback);
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = currentLang === 'hi' ? '⏳ भेज रहे हैं...' : '⏳ Sending...';
+      }
 
       try {
         const localList = JSON.parse(localStorage.getItem('sg_local_ratings') || '[]');
         localList.unshift({
+          id: `rat_${Date.now()}`,
           accountName: acct?.accountName || 'User',
           accountType: acct?.type || 'home',
           stars: selectedAppRating,
@@ -5475,22 +5480,34 @@
         // ignore local log error
       }
 
+      let cloudOk = false;
       if (cloudEnabled() && window.ShelfGuardCloud?.submitRating) {
         try {
-          await window.ShelfGuardCloud.submitRating({
+          const res = await window.ShelfGuardCloud.submitRating({
             accountId: acct?.id || '',
             accountName: acct?.accountName || 'User',
             accountType: acct?.type || 'home',
             stars: selectedAppRating,
             feedback,
           });
+          cloudOk = Boolean(res && res.ok);
         } catch {
-          // fallback already saved locally
+          cloudOk = false;
         }
       }
 
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+      $('rateFeedbackInput').value = '';
+      localStorage.removeItem('sg_user_feedback');
       closeModal('rateAppModal');
-      showToast(`Thank you for rating ShelfGuard ${selectedAppRating}/5 stars!`);
+      showToast(
+        cloudOk
+          ? `Thank you! Rating (${selectedAppRating}/5 ⭐) sent to Owner Dashboard.`
+          : `Saved rating (${selectedAppRating}/5 ⭐)!`
+      );
     });
 
     $('btnDeleteAccount').addEventListener('click', () => {
