@@ -5607,6 +5607,7 @@
     if ($('drawerLangLabel')) {
       $('drawerLangLabel').textContent = currentLang === 'hi' ? 'भाषा: हिंदी (Switch to English)' : 'Language: English / हिंदी';
     }
+    renderHelpModalContent();
     applyTheme(currentTheme);
     render();
   }
@@ -6298,16 +6299,42 @@
 
   let currentClearanceCandidates = [];
 
+  function renderHelpModalContent() {
+    const hi = currentLang === 'hi';
+    if ($('helpModalTitle')) {
+      $('helpModalTitle').textContent = hi ? '❓ ऐप कैसे इस्तेमाल करें' : '❓ How ShelfGuard Works';
+    }
+    const body = $('helpModalBody');
+    if (!body) return;
+    const steps = hi
+      ? [
+          ['1. 🏠 घर और 🏪 दुकान का अलग हिसाब', 'अपने घर (किचन/दवाइयाँ) और दुकान के सामान के लिए अलग खाते बना सकते हैं। ☰ Menu से कभी भी खाता बदलें या नया जोड़ें — आपका सारा रिकॉर्ड सुरक्षित रहता है।'],
+          ['2. ➕ बोलकर या फोटो से तुरंत सामान जोड़ें', 'Add Item दबाकर बोलकर (🎤) नाम व तारीख भरें, या Scan QR / Barcode से पैकेट का बारकोड/QR स्कैन करें या पैकेट की एक्सपायरी तारीख की फोटो लेकर सीधा भरें।'],
+          ['3. 🏷️ अपने QR स्टिकर बनाएं और दोबारा स्कैन करें', '☰ Menu → Create QR Sticker (या किसी आइटम कार्ड) से डिब्बों और शेल्फ के लिए QR स्टिकर बनाएं व लिस्ट में सेव करें। वही QR दोबारा स्कैन करने पर पुरानी एंट्री खुलेगी ताकि आप उसे एडिट कर सकें।'],
+          ['4. 📅 एक्सपायरी कैलेंडर और महीने की बचत', 'ऊपर दिए कैलेंडर में किसी भी तारीख पर टैप करके देखें कि उस दिन क्या एक्सपायर होने वाला है, और Savings & Calendar में हर महीने की बचत (₹) देखें।'],
+          ['5. 🏷️ दुकान के लिए डिस्काउंट ऑफ़र (WhatsApp)', 'दुकान खाते में Clearance Deals से कम बचे दिनों वाले सामान पर छूट % चुनकर ग्राहकों को भेजने लायक WhatsApp ऑफ़र मैसेज तैयार करें। नियम बदलने के लिए Edit Rules दबाएं।'],
+          ['6. ✅ बिक गया / हो गया, रिमाइंडर और रिपोर्ट', 'सामान बिकने या इस्तेमाल होने पर Mark Sold / Finished दबाएं (कन्फर्मेशन के साथ ताकि गलती से न हटे)। रोज़ाना एक्सपायरी अलर्ट पाएं और ज़रूरत पड़ने पर Export / Share से Excel रिपोर्ट निकालें।'],
+        ]
+      : [
+          ['1. 🏠 Home & 🏪 Shop Accounts', 'Use separate accounts for your home kitchen/medicines and your shop stock. Switch or add accounts anytime from the ☰ Menu — your list stays saved safely on your account.'],
+          ['2. ➕ Add Items Quickly (Voice, Camera, or Photo)', 'Tap Add Item (or use the mic 🎤 to speak name & expiry date), or tap Scan QR / Barcode to scan with your camera or pick a packet photo to read printed dates automatically.'],
+          ['3. 🏷️ QR Stickers & Quick Edit', 'Make your own QR stickers from ☰ Menu → Create QR Sticker for jars, loose items, or shop shelves and save them straight to your list. Scanning that same QR later opens your saved entry so you can edit it easily.'],
+          ['4. 📅 Expiry Calendar & Monthly Savings', 'Tap any date at the top or open Savings & Calendar to see what expires on each day and how much money (₹) you saved every month.'],
+          ['5. 🏷️ Discount Offers & WhatsApp Share', 'Shop accounts can pick items nearing expiry in Clearance Deals and send a ready-made discount offer message on WhatsApp. Adjust when items appear under Edit Rules.'],
+          ['6. ✅ Mark Sold / Finished, Alerts & Reports', 'Tap Mark Sold (or Mark Finished) when an item is sold or used — a quick confirmation prevents mistakes. Turn on reminders for daily alerts and use Export / Share whenever you want an Excel report.'],
+        ];
+    body.innerHTML = steps
+      .map(([title, desc]) => `<div class="help-step"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(desc)}</p></div>`)
+      .join('');
+  }
+
   function renderClearanceItemsList(acct) {
     const list = $('clearanceItemsList');
     if (!list) return;
     list.innerHTML = '';
-    const rules = getDiscountRules(acct);
     if ($('clearanceRuleSummary')) {
-      $('clearanceRuleSummary').innerHTML =
-        currentLang === 'hi'
-          ? `नियम: <strong>${rules.lowQtyMax} तक पीस</strong> (${rules.minDaysLeft}–${rules.lowMaxDays} दिन), <strong>${rules.lowQtyMax}–${rules.highQtyMin} पीस</strong> (${rules.minDaysLeft}–${rules.medMaxDays} दिन), <strong>${rules.highQtyMin}+ पीस</strong> (${rules.minDaysLeft}–${rules.highMaxDays} दिन)। ऑफ़र एक्सपायरी से <strong>${rules.offerCutoffDays} दिन पहले</strong> बंद होगा।`
-          : `Rules: <strong>Up to ${rules.lowQtyMax} qty</strong> (${rules.minDaysLeft}–${rules.lowMaxDays}d), <strong>${rules.lowQtyMax}–${rules.highQtyMin} qty</strong> (${rules.minDaysLeft}–${rules.medMaxDays}d), <strong>${rules.highQtyMin}+ qty</strong> (${rules.minDaysLeft}–${rules.highMaxDays}d). Offer ends <strong>${rules.offerCutoffDays}d before expiry</strong>.`;
+      $('clearanceRuleSummary').innerHTML = '';
+      $('clearanceRuleSummary').classList.add('hidden');
     }
     if (currentClearanceCandidates.length === 0) {
       const box = document.createElement('div');

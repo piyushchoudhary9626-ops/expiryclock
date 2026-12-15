@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=55" />
+  <link rel="stylesheet" href="./styles.css?v=56" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -410,34 +410,30 @@
         <h2 id="helpModalTitle">❓ How ShelfGuard Works</h2>
         <button type="button" class="close-btn" data-close="helpModal">&times;</button>
       </div>
-      <div class="modal-body help-body">
+      <div class="modal-body help-body" id="helpModalBody">
         <div class="help-step">
-          <strong>1. Home &amp; Shop Accounts (Cloud Synced)</strong>
-          <p>Create a <strong>Home Account</strong> or <strong>Shop Account</strong> with your WhatsApp number and PIN. Your data syncs automatically so changing phones never loses your inventory. Use <strong>Switch</strong> anytime.</p>
+          <strong>1. 🏠 Home &amp; 🏪 Shop Accounts</strong>
+          <p>Use separate accounts for your home kitchen/medicines and your shop stock. Switch or add accounts anytime from the <strong>☰ Menu</strong> — your list stays saved safely on your account.</p>
         </div>
         <div class="help-step">
-          <strong>2. Smart Barcode &amp; QR Scanning</strong>
-          <p>Tap <strong>Scan QR / Barcode</strong> to scan with your camera or upload a photo. Packaged food barcodes auto-fetch product names online when connected, and expiry dates stay manual unless embedded on the pack or sticker.</p>
+          <strong>2. ➕ Add Items Quickly (Voice, Camera, or Photo)</strong>
+          <p>Tap <strong>Add Item</strong> (or use the mic 🎤 to speak name &amp; expiry date), or tap <strong>Scan QR / Barcode</strong> to scan with your camera or pick a packet photo to read printed dates automatically.</p>
         </div>
         <div class="help-step">
-          <strong>3. Printable QR Stickers (for Containers &amp; Open Stock)</strong>
-          <p>Open <strong>Create QR Sticker</strong> from the <strong>☰ Menu</strong> to make labels for jars, loose groceries, or shop racks. Save as <strong>PNG</strong> or print — next time you scan that sticker, name, category, price, and shelf-life auto-fill in 1 second.</p>
+          <strong>3. 🏷️ QR Stickers &amp; Quick Edit</strong>
+          <p>Make your own QR stickers from <strong>☰ Menu → Create QR Sticker</strong> for jars, loose items, or shop shelves and save them straight to your list. Scanning that same QR later opens your saved entry so you can edit it easily.</p>
         </div>
         <div class="help-step">
-          <strong>4. Fast Bulk Entry &amp; Excel / CSV Import</strong>
-          <p>Use <strong>➕ Save &amp; Add Next</strong> when entering multiple items at once, or open <strong>☰ Menu → Import Items</strong> to upload hundreds of products from an <strong>.xlsx</strong> or <strong>.csv</strong> file (download our sample CSV template first).</p>
+          <strong>4. 📅 Expiry Calendar &amp; Monthly Savings</strong>
+          <p>Tap any date at the top or open <strong>Savings &amp; Calendar</strong> to see what expires on each day and how much money (₹) you saved every month.</p>
         </div>
         <div class="help-step">
-          <strong>5. Easy Search for 100+ Products</strong>
-          <p>Jump straight to any category with the <strong>Category Filter</strong>, switch between <strong>Cards</strong> and <strong>Compact</strong> rows, or use page controls (12 / 25 / 50 per page) without endless scrolling.</p>
+          <strong>5. 🏷️ Discount Offers &amp; WhatsApp Share</strong>
+          <p>Shop accounts can pick items nearing expiry in <strong>Clearance Deals</strong> and send a ready-made discount offer message on WhatsApp. Adjust when items appear under <strong>Edit Rules</strong>.</p>
         </div>
         <div class="help-step">
-          <strong>6. Excel Reports &amp; Clickable WhatsApp Links</strong>
-          <p>Open <strong>Export / Share Excel</strong>, tick multiple statuses (<strong>Expired</strong>, <strong>Expiring Soon</strong>, <strong>Fresh / Safe</strong>, <strong>Finished</strong>), optionally pick a date range, and either download a multi-sheet <strong>.xlsx</strong> workbook or send a clickable <strong>Open Excel Sheets</strong> link on WhatsApp.</p>
-        </div>
-        <div class="help-step">
-          <strong>7. Auto-Alerts, Value Saved &amp; History</strong>
-          <p>View automatic alerts inside <strong>🔔 Auto-Alert Log</strong> (with expandable dropdown lists), track money at risk (<strong>₹</strong>), and tap <strong>Mark Finished / Sold</strong> when an item is used or cleared early.</p>
+          <strong>6. ✅ Mark Sold / Finished, Alerts &amp; Reports</strong>
+          <p>Tap <strong>Mark Sold</strong> (or <strong>Mark Finished</strong>) when an item is sold or used — a quick confirmation prevents mistakes. Turn on reminders for daily alerts and use <strong>Export / Share</strong> whenever you want an Excel report.</p>
         </div>
       </div>
     </div>
@@ -1013,10 +1009,8 @@
         <button type="button" class="close-btn" data-close="clearanceModal">&times;</button>
       </div>
       <div class="modal-body export-modal-body">
-        <div class="clearance-rule-top">
-          <p class="muted-note" id="clearanceRuleSummary" style="margin:0;flex:1;">
-            Smart discount rules: <strong>Up to 5 qty</strong> (7–15d left), <strong>5–20 qty</strong> (7–30d left), <strong>20+ qty</strong> (up to 62d left). Offer ends <strong>3 days before expiry</strong> so buyers always get usable shelf life.
-          </p>
+        <div class="clearance-rule-top" style="justify-content: flex-end;">
+          <p class="muted-note hidden" id="clearanceRuleSummary" style="margin:0;flex:1;"></p>
           <button type="button" class="btn btn-sm btn-outline" id="btnClearanceOpenRules">⚙️ Edit Rules</button>
         </div>
 
@@ -1219,8 +1213,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=55" defer></script>
-  <script src="./cloud.js?v=55" defer></script>
-  <script src="./app.js?v=55" defer></script>
+  <script src="./config.js?v=56" defer></script>
+  <script src="./cloud.js?v=56" defer></script>
+  <script src="./app.js?v=56" defer></script>
 </body>
 </html>
