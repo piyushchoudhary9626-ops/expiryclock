@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=62" />
+  <link rel="stylesheet" href="./styles.css?v=63" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -416,8 +416,8 @@
           <p>Use separate accounts for your home kitchen/medicines and your shop stock. Switch or add accounts anytime from the <strong>☰ Menu</strong> — your list stays saved safely on your account.</p>
         </div>
         <div class="help-step">
-          <strong>2. ➕ Add Items Quickly (Voice, Camera, or Photo)</strong>
-          <p>Tap <strong>Add Item</strong> (or use the mic 🎤 to speak name &amp; expiry date), or tap <strong>Scan QR / Barcode</strong> to scan with your camera or pick a packet photo to read printed dates automatically.</p>
+          <strong>2. ➕ Add Items Quickly (Voice, Camera, or Manual)</strong>
+          <p>Tap <strong>Add Item</strong> (or use the mic 🎤 to speak name, quantity &amp; expiry date), or tap <strong>Scan QR / Barcode</strong> to scan with your camera or upload a QR/barcode photo.</p>
         </div>
         <div class="help-step">
           <strong>3. 🏷️ QR Stickers &amp; Quick Edit</strong>
@@ -452,22 +452,18 @@
             <div id="html5QrMount" class="hidden" style="width:100%;"></div>
             <video id="cameraVideo" playsinline autoplay muted class="hidden"></video>
             <div id="scannerPlaceholder" class="scanner-placeholder">
-              <p>Click "Start Camera" to scan a QR/barcode, upload a QR photo, or read printed Expiry/MRP text from a packet photo.</p>
+              <p>Click "Start Camera" to scan a QR or barcode, or upload a QR/barcode photo below.</p>
             </div>
           </div>
           <div class="scanner-controls">
             <button type="button" class="btn btn-primary" id="btnStartCamera">🎥 Start Camera</button>
             <button type="button" class="btn btn-outline hidden" id="btnStopCamera">⏹ Stop Camera</button>
             <label class="btn btn-outline file-label">
-              🖼️ Upload QR / Photo
+              🖼️ Upload QR / Barcode Photo
               <input type="file" id="qrImageInput" accept="image/*" hidden />
             </label>
-            <label class="btn btn-secondary file-label">
-              📄 Read Pack Label (OCR)
-              <input type="file" id="packPhotoInput" accept="image/*" hidden />
-            </label>
           </div>
-          <p class="scan-status" id="scanStatus">Ready to scan a QR, barcode, or printed packet label.</p>
+          <p class="scan-status" id="scanStatus">Ready to scan a QR code or product barcode.</p>
         </div>
 
         <div class="manual-code-row">
@@ -524,13 +520,6 @@
           <label for="fieldExpiry">Expiry Date *</label>
           <input type="date" id="fieldExpiry" required />
           <small class="field-hint hidden" id="expiryScanHint">Barcodes don't include expiry dates — please enter the date printed on the pack.</small>
-          <div style="margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <label class="btn btn-outline btn-sm file-label" title="Upload or take a photo of printed EXP/MFG/MRP on packet">
-              📄 Read Expiry / MRP Photo
-              <input type="file" id="formPackPhotoInput" accept="image/*" hidden />
-            </label>
-            <small class="muted-note hidden" id="formOcrStatus" style="margin:0;"></small>
-          </div>
         </div>
 
         <div class="form-group full">
@@ -1239,8 +1228,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=62" defer></script>
-  <script src="./cloud.js?v=62" defer></script>
-  <script src="./app.js?v=62" defer></script>
+  <script src="./config.js?v=63" defer></script>
+  <script src="./cloud.js?v=63" defer></script>
+  <script src="./app.js?v=63" defer></script>
 </body>
 </html>

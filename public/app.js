@@ -1144,10 +1144,6 @@
     $('expiryScanHint').textContent =
       prefill?.manualExpiryText || "Barcodes don't include expiry dates — please enter the date printed on the pack.";
     $('expiryScanHint').classList.toggle('hidden', !showBarcodeHint);
-    if ($('formOcrStatus')) {
-      $('formOcrStatus').textContent = '';
-      $('formOcrStatus').classList.add('hidden');
-    }
     $('fieldQty').value = prefill?.qty !== undefined && prefill?.qty !== null ? prefill.qty : '';
     if ($('fieldUnit')) $('fieldUnit').value = prefill?.unit || 'pcs';
     $('fieldPrice').value = prefill?.price ?? '';
@@ -1792,28 +1788,10 @@
         // fall through to Pack Label OCR
       }
     }
-    statusEl.textContent = 'No QR/barcode found in image — reading printed pack text (Expiry/MRP)...';
-    await handlePackPhotoScan(file, 'scanner');
-  }
-
-  // ---------- Packet Photo Text Reader (OCR) ----------
-  let tesseractScriptPromise = null;
-
-  function loadTesseractScript() {
-    if (window.Tesseract) return Promise.resolve();
-    if (tesseractScriptPromise) return tesseractScriptPromise;
-    tesseractScriptPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => {
-        tesseractScriptPromise = null;
-        reject(new Error('Could not load OCR text reader library (check internet connection)'));
-      };
-      document.head.appendChild(s);
-    });
-    return tesseractScriptPromise;
+    statusEl.textContent = currentLang === 'hi'
+      ? 'इस फोटो में कोई QR या बारकोड नहीं मिला — साफ फोटो चुनें या मैनुअल भरें।'
+      : 'No QR or barcode found in image — try a clearer QR/barcode photo or enter item details manually.';
+    showToast(currentLang === 'hi' ? 'फोटो में QR/बारकोड नहीं मिला।' : 'No QR or barcode found in image.');
   }
 
   function addMonthsToIsoDate(isoDate, monthsToAdd) {
@@ -2091,214 +2069,6 @@
       }
     }
     return out;
-  }
-
-  async function preprocessImageForOcr(file, options = {}) {
-    const { centerCrop = false, angleDeg = 0, adaptive = false } = options;
-    try {
-      const bitmap = await createImageBitmap(file);
-      // Use unmodified original file for Pass 1 when reasonable size (avoids canvas distortion)
-      if (!centerCrop && !angleDeg && !adaptive && Math.max(bitmap.width, bitmap.height) <= 2000) {
-        return file;
-      }
-
-      const isWideStrip = bitmap.width > bitmap.height * 1.8;
-      const doCrop = centerCrop && !isWideStrip;
-      const sx = doCrop ? Math.round(bitmap.width * 0.14) : 0;
-      const sy = doCrop ? Math.round(bitmap.height * 0.14) : 0;
-      const sw = doCrop ? Math.max(1, Math.round(bitmap.width * 0.72)) : bitmap.width;
-      const sh = doCrop ? Math.max(1, Math.round(bitmap.height * 0.68)) : bitmap.height;
-
-      const maxDim = 1500;
-      let scale = 1;
-      if (sw > maxDim || sh > maxDim) {
-        scale = Math.min(maxDim / sw, maxDim / sh);
-      } else if (sw < 1100 && (adaptive || doCrop)) {
-        scale = Math.min(1400 / sw, maxDim / Math.max(sw, sh));
-      }
-
-      const w = Math.max(1, Math.round(sw * scale));
-      const h = Math.max(1, Math.round(sh * scale));
-      const pad = 28;
-      const cw = w + pad * 2;
-      const ch = h + pad * 2;
-
-      const canvas = document.createElement('canvas');
-      canvas.width = cw;
-      canvas.height = ch;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#f5f5f5';
-      ctx.fillRect(0, 0, cw, ch);
-
-      if (angleDeg) {
-        ctx.save();
-        ctx.translate(cw / 2, ch / 2);
-        ctx.rotate((angleDeg * Math.PI) / 180);
-        ctx.drawImage(bitmap, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
-        ctx.restore();
-      } else {
-        ctx.drawImage(bitmap, sx, sy, sw, sh, pad, pad, w, h);
-      }
-
-      const imgData = ctx.getImageData(0, 0, cw, ch);
-      const d = imgData.data;
-      const grayBuf = new Uint8Array(cw * ch);
-      for (let idx = 0, p = 0; idx < grayBuf.length; idx++, p += 4) {
-        grayBuf[idx] = Math.round(0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]);
-      }
-      const finalGray = adaptive ? applyBradleyThreshold(grayBuf, cw, ch, 1 / 16, 0.12) : grayBuf;
-      for (let idx = 0, p = 0; idx < finalGray.length; idx++, p += 4) {
-        const v = finalGray[idx];
-        d[p] = v;
-        d[p + 1] = v;
-        d[p + 2] = v;
-      }
-      ctx.putImageData(imgData, 0, 0);
-      return await new Promise((resolve) => canvas.toBlob((b) => resolve(b || file), 'image/png'));
-    } catch {
-      return file;
-    }
-  }
-
-  async function runPackPhotoOcr(file, onProgress) {
-    await loadTesseractScript();
-    if (!window.Tesseract) throw new Error('Text reader unavailable');
-
-    const ocrRecognize = async (blob, labelText) => {
-      const res = await window.Tesseract.recognize(blob, 'eng', {
-        logger: (m) => {
-          if (onProgress && m?.status) {
-            const pct = typeof m.progress === 'number' ? ` (${Math.round(m.progress * 100)}%)` : '';
-            onProgress(`${m.status === 'recognizing text' ? `${labelText} (v44)` : 'Preparing reader'}${pct}...`);
-          }
-        },
-      });
-      const rawText = res?.data?.text || '';
-      return { rawText, parsed: parsePackLabelOcrText(rawText) };
-    };
-
-    const currentYear = new Date().getFullYear();
-    const isCurrentOrFuture = (iso) => Boolean(iso) && Number(iso.slice(0, 4)) >= currentYear;
-
-    // Pass 1: Original image directly (zero distortion on clean labels)
-    const prep1 = await preprocessImageForOcr(file, { centerCrop: false, angleDeg: 0, adaptive: false });
-    const pass1 = await ocrRecognize(prep1, 'Reading printed text');
-    if (isCurrentOrFuture(pass1.parsed.expiryDate)) {
-      return pass1;
-    }
-
-    // Pass 2: Local adaptive threshold + center-crop + -7deg deskew (crinkled/glossy/tilted stamps)
-    if (onProgress) onProgress('Enhancing uneven lighting & angle (Pass 2)...');
-    const prep2 = await preprocessImageForOcr(file, { centerCrop: true, angleDeg: -7, adaptive: true });
-    const pass2 = await ocrRecognize(prep2, 'Reading enhanced label');
-    if (isCurrentOrFuture(pass2.parsed.expiryDate)) {
-      return {
-        rawText: pass2.rawText,
-        parsed: {
-          name: pass1.parsed.name || pass2.parsed.name || '',
-          expiryDate: pass2.parsed.expiryDate,
-          mfgDate: pass2.parsed.mfgDate || pass1.parsed.mfgDate || '',
-          price: pass1.parsed.price !== '' ? pass1.parsed.price : pass2.parsed.price,
-          batch: pass2.parsed.batch || pass1.parsed.batch || '',
-        },
-      };
-    }
-
-    // Pass 3: Upright adaptive threshold across full image if neither Pass 1 nor Pass 2 found expiry
-    let pass3 = null;
-    if (!pass1.parsed.expiryDate && !pass2.parsed.expiryDate) {
-      if (onProgress) onProgress('Checking full-frame contrast (Pass 3)...');
-      const prep3 = await preprocessImageForOcr(file, { centerCrop: false, angleDeg: 0, adaptive: true });
-      pass3 = await ocrRecognize(prep3, 'Reading adaptive text');
-    }
-
-    // Preserve Pass 1 result when Pass 1 already read an upright past expiry date cleanly
-    const winner = pass1.parsed.expiryDate
-      ? pass1
-      : pass2.parsed.expiryDate
-        ? pass2
-        : (pass3 || pass1);
-
-    return {
-      rawText: [pass1.rawText, pass2.rawText, pass3?.rawText].filter(Boolean).join('\n').trim(),
-      parsed: {
-        name: winner.parsed.name || '',
-        expiryDate: winner.parsed.expiryDate || '',
-        mfgDate: winner.parsed.mfgDate || pass1.parsed.mfgDate || '',
-        price: pass1.parsed.price !== '' ? pass1.parsed.price : (winner.parsed.price ?? ''),
-        batch: winner.parsed.batch || pass1.parsed.batch || '',
-      },
-    };
-  }
-
-  async function handlePackPhotoScan(file, source = 'scanner') {
-    if (!file) return;
-    const statusEl = source === 'form' ? $('formOcrStatus') : $('scanStatus');
-    const setStatus = (msg) => {
-      if (!statusEl) return;
-      statusEl.textContent = msg;
-      statusEl.classList.remove('hidden');
-    };
-
-    try {
-      setStatus('Loading text scanner...');
-      const { rawText, parsed } = await runPackPhotoOcr(file, setStatus);
-      const foundParts = [];
-      if (parsed.expiryDate) foundParts.push(`Expiry ${parsed.expiryDate}`);
-      if (parsed.price !== '') foundParts.push(`MRP ₹${parsed.price}`);
-      if (parsed.batch) foundParts.push(`Batch ${parsed.batch}`);
-      if (parsed.name && (source === 'scanner' || !$('fieldName').value.trim())) {
-        foundParts.push(`Name "${parsed.name}"`);
-      }
-
-      const ocrSnippet = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-
-      if (source === 'form') {
-        if (parsed.expiryDate) $('fieldExpiry').value = parsed.expiryDate;
-        if (parsed.price !== '' && !$('fieldPrice').value) $('fieldPrice').value = parsed.price;
-        if (parsed.batch && !$('fieldBatch').value) $('fieldBatch').value = parsed.batch;
-        if (parsed.name && !$('fieldName').value.trim()) $('fieldName').value = parsed.name;
-
-        if (parsed.expiryDate || foundParts.length > 0) {
-          setStatus(
-            parsed.expiryDate
-              ? `Detected: ${foundParts.join(' • ')}`
-              : `Detected ${foundParts.join(' • ')} (no expiry date matched${ocrSnippet ? `; read: "${ocrSnippet}"` : ''})`
-          );
-          showToast(`Read from photo: ${foundParts.join(', ')}`);
-        } else {
-          setStatus(`Could not detect Expiry/MRP${ocrSnippet ? ` (read: "${ocrSnippet}")` : ''}. Try cropping closer to the date.`);
-          showToast('Expiry not readable — crop closer to the date or enter manually.');
-        }
-        return;
-      }
-
-      stopCamera();
-      closeModal('scannerModal');
-      const hint =
-        parsed.expiryDate
-          ? `Read from pack photo: ${foundParts.join(' • ')}. Verify details before saving.`
-          : `Checked photo${foundParts.length ? ` (${foundParts.join(' • ')})` : ''}${ocrSnippet ? ` — OCR read: "${ocrSnippet}"` : ''}. Crop closer to the date or enter Expiry manually.`;
-
-      openItemModal({
-        name: parsed.name || '',
-        expiryDate: parsed.expiryDate || '',
-        fromScanExpiry: Boolean(parsed.expiryDate),
-        needsManualExpiry: !parsed.expiryDate,
-        manualExpiryText: hint,
-        price: parsed.price,
-        batch: parsed.batch || '',
-        qty: '',
-      });
-      showToast(
-        foundParts.length > 0
-          ? `Photo scanned: ${foundParts.join(', ')}`
-          : 'Photo checked — please verify or enter item details.'
-      );
-    } catch (err) {
-      setStatus(err?.message || 'Could not read packet photo. Check internet or try a clearer photo.');
-      showToast('Packet text scan failed — check connection or try another photo.');
-    }
   }
 
   // ---------- Automatic Notifications Engine ----------
@@ -5044,20 +4814,6 @@
       e.target.value = '';
       scanUploadedImage(f);
     });
-    if ($('packPhotoInput')) {
-      $('packPhotoInput').addEventListener('change', (e) => {
-        const f = e.target.files[0];
-        e.target.value = '';
-        handlePackPhotoScan(f, 'scanner');
-      });
-    }
-    if ($('formPackPhotoInput')) {
-      $('formPackPhotoInput').addEventListener('change', (e) => {
-        const f = e.target.files[0];
-        e.target.value = '';
-        handlePackPhotoScan(f, 'form');
-      });
-    }
     $('btnUseCode').addEventListener('click', () => handleDecodedPayload($('manualCodeInput').value));
     // Quick Date Chips
     document.querySelectorAll('[data-days]').forEach((chip) => {
@@ -6544,7 +6300,7 @@
     const steps = hi
       ? [
           ['1. 🏠 घर और 🏪 दुकान का अलग हिसाब', 'अपने घर (किचन/दवाइयाँ) और दुकान के सामान के लिए अलग खाते बना सकते हैं। ☰ Menu से कभी भी खाता बदलें या नया जोड़ें — आपका सारा रिकॉर्ड सुरक्षित रहता है।'],
-          ['2. ➕ बोलकर या फोटो से तुरंत सामान जोड़ें', 'Add Item दबाकर बोलकर (🎤) नाम व तारीख भरें, या Scan QR / Barcode से पैकेट का बारकोड/QR स्कैन करें या पैकेट की एक्सपायरी तारीख की फोटो लेकर सीधा भरें।'],
+          ['2. ➕ बोलकर या स्कैन से तुरंत सामान जोड़ें', 'Add Item दबाकर बोलकर (🎤) नाम, मात्रा व तारीख भरें, या Scan QR / Barcode से कैमरे या फोटो से QR/बारकोड स्कैन करें।'],
           ['3. 🏷️ अपने QR स्टिकर बनाएं और दोबारा स्कैन करें', '☰ Menu → Create QR Sticker (या किसी आइटम कार्ड) से डिब्बों और शेल्फ के लिए QR स्टिकर बनाएं व लिस्ट में सेव करें। वही QR दोबारा स्कैन करने पर पुरानी एंट्री खुलेगी ताकि आप उसे एडिट कर सकें।'],
           ['4. 📅 एक्सपायरी कैलेंडर और महीने की बचत', 'ऊपर दिए कैलेंडर में किसी भी तारीख पर टैप करके देखें कि उस दिन क्या एक्सपायर होने वाला है, और Savings & Calendar में हर महीने की बचत (₹) देखें।'],
           ['5. 🏷️ दुकान के लिए डिस्काउंट ऑफ़र (WhatsApp)', 'दुकान खाते में Clearance Deals से कम बचे दिनों वाले सामान पर छूट % चुनकर ग्राहकों को भेजने लायक WhatsApp ऑफ़र मैसेज तैयार करें। नियम बदलने के लिए Edit Rules दबाएं।'],
@@ -6552,7 +6308,7 @@
         ]
       : [
           ['1. 🏠 Home & 🏪 Shop Accounts', 'Use separate accounts for your home kitchen/medicines and your shop stock. Switch or add accounts anytime from the ☰ Menu — your list stays saved safely on your account.'],
-          ['2. ➕ Add Items Quickly (Voice, Camera, or Photo)', 'Tap Add Item (or use the mic 🎤 to speak name & expiry date), or tap Scan QR / Barcode to scan with your camera or pick a packet photo to read printed dates automatically.'],
+          ['2. ➕ Add Items Quickly (Voice, Camera, or Manual)', 'Tap Add Item (or use the mic 🎤 to speak name, quantity & expiry date), or tap Scan QR / Barcode to scan with your camera or upload a QR/barcode photo.'],
           ['3. 🏷️ QR Stickers & Quick Edit', 'Make your own QR stickers from ☰ Menu → Create QR Sticker for jars, loose items, or shop shelves and save them straight to your list. Scanning that same QR later opens your saved entry so you can edit it easily.'],
           ['4. 📅 Expiry Calendar & Monthly Savings', 'Tap any date at the top or open Savings & Calendar to see what expires on each day and how much money (₹) you saved every month.'],
           ['5. 🏷️ Discount Offers & WhatsApp Share', 'Shop accounts can pick items nearing expiry in Clearance Deals and send a ready-made discount offer message on WhatsApp. Adjust when items appear under Edit Rules.'],
