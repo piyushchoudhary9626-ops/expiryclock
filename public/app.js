@@ -6165,142 +6165,6 @@
     render();
   }
 
-  function indicWordToEnglish(word) {
-    const raw = String(word || '').trim();
-    if (!raw || !/[\u0900-\u0D7F]/.test(raw)) return raw;
-
-    const BLOCKS = [0x0900, 0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0B80, 0x0C00, 0x0C80, 0x0D00];
-    const INDEP_VOWELS = {
-      0x05: 'a', 0x06: 'aa', 0x07: 'i', 0x08: 'ee', 0x09: 'u', 0x0A: 'oo', 0x0B: 'ru',
-      0x0E: 'e', 0x0F: 'e', 0x10: 'ai', 0x12: 'o', 0x13: 'o', 0x14: 'au',
-    };
-    const CONSONANTS = {
-      0x15: 'k', 0x16: 'kh', 0x17: 'g', 0x18: 'gh', 0x19: 'ng',
-      0x1A: 'ch', 0x1B: 'chh', 0x1C: 'j', 0x1D: 'jh', 0x1E: 'ny',
-      0x1F: 't', 0x20: 'th', 0x21: 'd', 0x22: 'dh', 0x23: 'n',
-      0x24: 't', 0x25: 'th', 0x26: 'd', 0x27: 'dh', 0x28: 'n', 0x29: 'n',
-      0x2A: 'p', 0x2B: 'ph', 0x2C: 'b', 0x2D: 'bh', 0x2E: 'm',
-      0x2F: 'y', 0x30: 'r', 0x31: 'r', 0x32: 'l', 0x33: 'l', 0x34: 'zh',
-      0x35: 'v', 0x36: 'sh', 0x37: 'sh', 0x38: 's', 0x39: 'h',
-      0x58: 'q', 0x59: 'kh', 0x5A: 'gh', 0x5B: 'z', 0x5C: 'd', 0x5D: 'dh', 0x5E: 'f', 0x5F: 'y',
-    };
-    const MATRAS = {
-      0x3E: 'a', 0x3F: 'i', 0x40: 'ee', 0x41: 'u', 0x42: 'oo', 0x43: 'ru',
-      0x46: 'e', 0x47: 'e', 0x48: 'ai', 0x4A: 'o', 0x4B: 'o', 0x4C: 'au',
-    };
-
-    const getBlockOff = (cp) => {
-      for (const base of BLOCKS) {
-        if (cp >= base && cp <= base + 0x7F) return { base, off: cp - base };
-      }
-      return null;
-    };
-
-    let res = '';
-    const chars = Array.from(raw);
-    for (let i = 0; i < chars.length; i++) {
-      const cp = chars[i].codePointAt(0);
-      const info = getBlockOff(cp);
-      if (!info) {
-        res += chars[i];
-        continue;
-      }
-      const { off } = info;
-      if (INDEP_VOWELS[off] !== undefined) {
-        res += INDEP_VOWELS[off];
-      } else if (CONSONANTS[off] !== undefined) {
-        res += CONSONANTS[off];
-        const nextInfo = i + 1 < chars.length ? getBlockOff(chars[i + 1].codePointAt(0)) : null;
-        const nextOff = nextInfo ? nextInfo.off : -1;
-        if (nextOff === 0x4D) {
-          i++; // Virama kills inherent vowel
-        } else if (MATRAS[nextOff] !== undefined) {
-          res += MATRAS[nextOff];
-          i++;
-        } else if (nextOff === -1 && info.base <= 0x0B7F) {
-          // Northern scripts (Devanagari/Bengali/Gurmukhi/Gujarati) drop final schwa
-        } else {
-          res += 'a';
-        }
-      } else if (off === 0x02 || off === 0x01) {
-        const nextInfo = i + 1 < chars.length ? getBlockOff(chars[i + 1].codePointAt(0)) : null;
-        const nextOff = nextInfo ? nextInfo.off : -1;
-        res += (!nextInfo || (nextOff >= 0x2A && nextOff <= 0x2E)) ? 'm' : 'n';
-      } else if (off === 0x03) {
-        res += 'h';
-      } else if (off === 0x3C || off === 0x4D) {
-        // Nukta / leftover halant skipped
-      }
-    }
-
-    const loanwordFixes = {
-      aayil: 'oil', ayil: 'oil', oyl: 'oil', oyal: 'oil',
-      milk: 'milk', milka: 'milk',
-      shugar: 'sugar', sugar: 'sugar', sogar: 'sugar',
-      bisket: 'biscuit', biskat: 'biscuit', biskit: 'biscuit', biskoot: 'biscuit',
-      bred: 'bread', breda: 'bread',
-      batar: 'butter', bataru: 'butter',
-      shampu: 'shampoo', shampoo: 'shampoo',
-      cheej: 'cheese', cheeju: 'cheese',
-      joos: 'juice', joosu: 'juice',
-      saalt: 'salt', saltu: 'salt',
-      rais: 'rice', raisu: 'rice',
-      vatar: 'water', vaatar: 'water',
-      sop: 'soap', sopu: 'soap',
-      taablet: 'tablet', teblet: 'tablet',
-    };
-    const low = res.toLowerCase().trim();
-    return loanwordFixes[low] || res;
-  }
-
-  function translateVoiceItemNameToEnglish(nameText) {
-    const clean = String(nameText || '').trim();
-    if (!clean) return '';
-
-    const COMMON_ITEMS = {
-      // Hindi / Marathi
-      तेल: 'Oil', दूध: 'Milk', चीनी: 'Sugar', शक्कर: 'Sugar', साखर: 'Sugar', चावल: 'Rice', तांदूळ: 'Rice',
-      आटा: 'Atta', मैदा: 'Maida', नमक: 'Salt', मीठ: 'Salt', घी: 'Ghee', तूप: 'Ghee', दही: 'Curd',
-      पनीर: 'Paneer', मक्खन: 'Butter', लोणी: 'Butter', ब्रेड: 'Bread', रोटी: 'Roti', दाल: 'Dal',
-      दवाई: 'Medicine', दवा: 'Medicine', गोली: 'Tablet', औ‍षध: 'Medicine', औषध: 'Medicine',
-      साबुन: 'Soap', चाय: 'Tea', कॉफी: 'Coffee', अंडे: 'Eggs', शहद: 'Honey', पानी: 'Water', बिस्कुट: 'Biscuit',
-      // Telugu
-      నూనె: 'Oil', ఆయిల్: 'Oil', పాలు: 'Milk', మిల్క్: 'Milk', పంచదార: 'Sugar', చక్కెర: 'Sugar',
-      బియ్యం: 'Rice', పిండి: 'Flour', ఉప్పు: 'Salt', నెయ్యి: 'Ghee', పెరుగు: 'Curd', వెన్న: 'Butter',
-      రొట్టె: 'Bread', బ్రెడ్: 'Bread', పప్పు: 'Dal', మందు: 'Medicine', మందులు: 'Medicine', టాబ్లెట్: 'Tablet',
-      సబ్బు: 'Soap', టీ: 'Tea', కాఫీ: 'Coffee', గుడ్లు: 'Eggs', తేనె: 'Honey', నీళ్ళు: 'Water', బిస్కెట్: 'Biscuit',
-      // Tamil
-      எண்ணெய்: 'Oil', பால்: 'Milk', சர்க்கரை: 'Sugar', அரிசி: 'Rice', மாவு: 'Flour', உப்பு: 'Salt',
-      நெய்: 'Ghee', தயிர்: 'Curd', வெண்ணெய்: 'Butter', பருப்பு: 'Dal', மருந்து: 'Medicine', சோப்பு: 'Soap', தேநீர்: 'Tea', தேன்: 'Honey', முட்டை: 'Eggs',
-      // Kannada
-      ಎಣ್ಣೆ: 'Oil', ಹಾಲು: 'Milk', ಸಕ್ಕರೆ: 'Sugar', ಅಕ್ಕಿ: 'Rice', ಹಿಟ್ಟು: 'Flour', ಉಪ್ಪು: 'Salt',
-      ತುಪ್ಪ: 'Ghee', ಮೊಸರು: 'Curd', ಬೆಣ್ಣೆ: 'Butter', ಬೇಳೆ: 'Dal', ಔಷಧಿ: 'Medicine', ಸಾಬೂನು: 'Soap', ಜೇನು: 'Honey', ಮೊಟ್ಟೆ: 'Eggs',
-      // Malayalam
-      എണ്ണ: 'Oil', പാൽ: 'Milk', പഞ്ചസാര: 'Sugar', അരി: 'Rice', മാവ്: 'Flour', ഉപ്പ്: 'Salt',
-      നെയ്യ്: 'Ghee', തൈര്: 'Curd', വെണ്ണ: 'Butter', പരിപ്പ്: 'Dal', മരുന്ന്: 'Medicine', സോപ്പ്: 'Soap', തേൻ: 'Honey', മുട്ട: 'Eggs',
-      // Gujarati
-      તેલ: 'Oil', દૂધ: 'Milk', ખાંડ: 'Sugar', ચોખા: 'Rice', લોટ: 'Flour', મીઠું: 'Salt',
-      ઘી: 'Ghee', દહીં: 'Curd', માખણ: 'Butter', દાળ: 'Dal', દવા: 'Medicine', સાબુ: 'Soap', ચા: 'Tea', મધ: 'Honey',
-      // Bengali
-      তেল: 'Oil', দুধ: 'Milk', চিনি: 'Sugar', চাল: 'Rice', আটা: 'Atta', লবণ: 'Salt', নুন: 'Salt',
-      ঘি: 'Ghee', দই: 'Curd', মাখন: 'Butter', ডাল: 'Dal', ওষুধ: 'Medicine', সাবান: 'Soap', চা: 'Tea', মধু: 'Honey', ডিম: 'Eggs',
-      // Punjabi
-      ਤੇਲ: 'Oil', ਦੁੱਧ: 'Milk', ਖੰਡ: 'Sugar', ਚੌਲ: 'Rice', ਆਟਾ: 'Atta', ਲੂਣ: 'Salt', ਨਮਕ: 'Salt',
-      ਘਿਓ: 'Ghee', ਦਹੀਂ: 'Curd', ਮੱਖਣ: 'Butter', ਦਾਲ: 'Dal', ਦਵਾਈ: 'Medicine', ਸਾਬਣ: 'Soap', ਚਾਹ: 'Tea', ਸ਼ਹਿਦ: 'Honey', ਅੰਡੇ: 'Eggs',
-    };
-
-    const words = clean.split(/\s+/).filter(Boolean).map((w) => {
-      if (COMMON_ITEMS[w]) return COMMON_ITEMS[w];
-      if (/[\u0900-\u0D7F]/.test(w)) {
-        const roman = indicWordToEnglish(w);
-        return roman ? roman.charAt(0).toUpperCase() + roman.slice(1) : w;
-      }
-      if (/^[a-z]/.test(w)) return w.charAt(0).toUpperCase() + w.slice(1);
-      return w;
-    });
-    return words.join(' ').trim();
-  }
-
   function parseVoiceItemSpeech(transcript, refDate = todayLocal()) {
     const raw = String(transcript || '').trim();
     const out = { name: '', expiryDate: '', price: '', qty: '', unit: 'pcs' };
@@ -6518,13 +6382,16 @@
       work = work.replace(labeledPrice[0], ' ');
     }
 
-    // 4. Clean remaining label/filler words and convert any Indic item name into clean English letters
+    // 4. Clean remaining label/filler words while keeping spoken product name in its original language
     work = work
       .replace(/(?:^|\s)(?:expiry|date|price|quantity|rupees|rs\.?|₹|valid\s+till|best\s+before|on|of|ko|hai|को|है|पर)(?=\s|$)/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    out.name = translateVoiceItemNameToEnglish(work);
+    if (/^[a-z]/.test(work)) {
+      work = work.charAt(0).toUpperCase() + work.slice(1);
+    }
+    out.name = work;
     return out;
   }
 
