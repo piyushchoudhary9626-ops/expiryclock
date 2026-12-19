@@ -442,7 +442,10 @@ begin
     'id', a.id::text,
     'type', a.account_type,
     'accountName', a.account_name,
-    'whatsappNumber', a.whatsapp_number,
+    'whatsappNumber', case
+      when length(coalesce(a.whatsapp_number, '')) >= 4 then '••••' || right(a.whatsapp_number, 4)
+      else '••••'
+    end,
     'alertTime', a.alert_time,
     'createdAt', a.created_at,
     'activeItems', (select count(*) from public.sg_items i where i.account_id = a.id and i.status = 'active'),

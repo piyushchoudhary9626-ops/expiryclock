@@ -397,11 +397,92 @@ function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'no-referrer',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   });
   res.end(JSON.stringify(payload));
+}
+
+const rateLimitBuckets = new Map();
+function getClientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket?.remoteAddress || 'unknown';
+}
+
+function checkRateLimit(bucketKey, maxRequests = 15, windowMs = 60_000) {
+  const now = Date.now();
+  const recent = (rateLimitBuckets.get(bucketKey) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= maxRequests) {
+    rateLimitBuckets.set(bucketKey, recent);
+    return false;
+  }
+  recent.push(now);
+  rateLimitBuckets.set(bucketKey, recent);
+  if (rateLimitBuckets.size > 2000) {
+    for (const [k, ts] of rateLimitBuckets.entries()) {
+      if (!ts.some((t) => now - t < windowMs)) rateLimitBuckets.delete(k);
+    }
+  }
+  return true;
+}
+
+function sha256HexNode(text) {
+  return crypto.createHash('sha256').update(String(text || ''), 'utf8').digest('hex');
+}
+
+function isSupabaseActive() {
+  return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
+}
+
+async function isAuthorizedAdminHash(passcodeHash) {
+  const cleanHash = String(passcodeHash || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(cleanHash)) return false;
+  if (process.env.ADMIN_PASSCODE_HASH) {
+    return timingSafeHexEqual(cleanHash, String(process.env.ADMIN_PASSCODE_HASH).trim().toLowerCase());
+  }
+  if (isSupabaseActive()) {
+    try {
+      const rpcRes = await supabaseFetch('rpc/sg_admin_overview', {
+        method: 'POST',
+        body: JSON.stringify({ p_passcode_hash: cleanHash }),
+      });
+      return Boolean(rpcRes && rpcRes.ok);
+    } catch {
+      return false;
+    }
+  }
+  const localPass = String(readStore().admin?.passcode || '202699');
+  return timingSafeHexEqual(cleanHash, sha256HexNode(localPass));
+}
+
+async function authorizeWhatsappTest(body = {}) {
+  if (await isAuthorizedAdminHash(body.adminPasscodeHash)) {
+    return true;
+  }
+  const accountId = String(body.accountId || '').trim();
+  const rawPin = String(body.pin || '').trim();
+  const pinHash = String(body.pinHash || (rawPin ? sha256HexNode(rawPin) : '')).trim().toLowerCase();
+  if (!accountId || !/^[a-f0-9]{64}$/.test(pinHash)) return false;
+
+  if (isSupabaseActive()) {
+    try {
+      const rows = await supabaseFetch(
+        `sg_accounts?id=eq.${encodeURIComponent(accountId)}&pin_hash=eq.${encodeURIComponent(pinHash)}&select=id&limit=1`
+      );
+      return Array.isArray(rows) && rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  const localUser = (readStore().users || []).find((u) => u.id === accountId);
+  if (!localUser) return false;
+  const expectedHash = localUser.pinHash || sha256HexNode(localUser.pin || '');
+  return timingSafeHexEqual(pinHash, expectedHash);
 }
 
 function readRawBody(req) {
@@ -480,11 +561,18 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  const localStoreAllowed = process.env.ALLOW_LOCAL_STORE === 'true' || !isSupabaseActive();
   if (pathname === '/api/store' && req.method === 'GET') {
+    if (!localStoreAllowed) {
+      return sendJson(res, 403, { ok: false, error: 'Legacy local store disabled when cloud database is active.' });
+    }
     return sendJson(res, 200, readStore());
   }
 
   if (pathname === '/api/store' && req.method === 'PUT') {
+    if (!localStoreAllowed) {
+      return sendJson(res, 403, { ok: false, error: 'Legacy local store disabled when cloud database is active.' });
+    }
     try {
       const next = await readBody(req);
       const saved = writeStore(next);
@@ -502,13 +590,33 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/alerts/sweep' && (req.method === 'POST' || req.method === 'GET')) {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`sweep:${clientIp}`, 10, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'Too many sweep requests. Please wait a minute.' });
+    }
     const body = req.method === 'POST' ? await readBody(req).catch(() => ({})) : {};
+    if (process.env.CRON_SECRET) {
+      const authHeader = String(req.headers.authorization || '');
+      const bearerOk = authHeader === `Bearer ${process.env.CRON_SECRET}`;
+      const adminOk = await isAuthorizedAdminHash(body.adminPasscodeHash);
+      if (!bearerOk && !adminOk) {
+        return sendJson(res, 401, { ok: false, error: 'Unauthorized sweep trigger.' });
+      }
+    }
     const result = await runScheduledExpirySweep(body.userId || null);
     return sendJson(res, 200, { ok: true, ...result });
   }
 
   if (pathname === '/api/whatsapp/test' && req.method === 'POST') {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`wa_test:${clientIp}`, 10, 60_000)) {
+      return sendJson(res, 429, { ok: false, error: 'Too many WhatsApp test requests. Please wait a minute.' });
+    }
     const body = await readBody(req).catch(() => ({}));
+    const authorized = await authorizeWhatsappTest(body);
+    if (!authorized) {
+      return sendJson(res, 401, { ok: false, error: 'Account or admin verification required to send test WhatsApp.' });
+    }
     const to = normalizeWhatsappDigits(body.to || '');
     if (!to) return sendJson(res, 400, { ok: false, error: 'Valid WhatsApp number required in "to"' });
     const result = await sendWhatsAppCloudMessage(
@@ -625,7 +733,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'no-referrer',
+  });
   fs.createReadStream(filePath).pipe(res);
 });
 

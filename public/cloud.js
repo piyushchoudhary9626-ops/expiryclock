@@ -81,20 +81,30 @@
         p_new_pin_hash: newPinHash,
       });
     },
-    syncAccount: async (account, pin) => {
-      if (!account?.id || !pin) return { ok: false, error: 'MISSING_CREDS' };
-      const pinHash = await sha256Hex(pin);
+    syncAccount: async (account, pinOrCreds) => {
+      const providedHash =
+        typeof pinOrCreds === 'object' && pinOrCreds !== null
+          ? String(pinOrCreds.pinHash || '')
+          : '';
+      const providedPin =
+        typeof pinOrCreds === 'string'
+          ? pinOrCreds
+          : String(pinOrCreds?.pin || '');
+      const pinHash = providedHash || (providedPin ? await sha256Hex(providedPin) : '');
+      if (!account?.id || !pinHash) return { ok: false, error: 'MISSING_CREDS' };
+      const cleanAccount = { ...account };
+      delete cleanAccount.pin;
       return rpc('sg_sync_account', {
-        p_account_id: account.id,
+        p_account_id: cleanAccount.id,
         p_pin_hash: pinHash,
-        p_account: account,
+        p_account: cleanAccount,
       });
     },
-    deleteAccount: async (accountId, { pin = '', whatsappNumber = '' }) => {
-      const pinHash = pin ? await sha256Hex(pin) : '';
+    deleteAccount: async (accountId, { pin = '', pinHash = '', whatsappNumber = '' }) => {
+      const finalHash = pinHash || (pin ? await sha256Hex(pin) : '');
       return rpc('sg_delete_account', {
         p_account_id: accountId,
-        p_pin_hash: pinHash,
+        p_pin_hash: finalHash,
         p_whatsapp: whatsappNumber,
       });
     },

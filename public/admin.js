@@ -66,6 +66,25 @@
     }
   }
 
+  function maskWhatsappNumber(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return 'Not linked';
+    if (clean.startsWith('••••')) return clean;
+    const digits = clean.replace(/\D/g, '');
+    if (digits.length >= 4) return `••••${digits.slice(-4)}`;
+    return '••••';
+  }
+
+  async function getPasscodeHash(rawPasscode = '') {
+    const pass = String(rawPasscode || sessionStorage.getItem(ADMIN_PASS_TEMP) || '');
+    if (!pass) return '';
+    if (window.ShelfGuardCloud?.sha256Hex) {
+      return window.ShelfGuardCloud.sha256Hex(pass);
+    }
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pass));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
   function normalizeLocalOverview(data) {
     const users = Array.isArray(data.users) ? data.users : [];
     const totalItems = users.reduce((sum, u) => sum + (u.items?.length || 0), 0);
@@ -87,7 +106,7 @@
         id: u.id,
         type: u.type,
         accountName: u.accountName,
-        whatsappNumber: u.whatsappNumber,
+        whatsappNumber: maskWhatsappNumber(u.whatsappNumber),
         alertTime: u.alertTime || '09:00',
         createdAt: u.createdAt,
         activeItems: (u.items || []).length,
@@ -235,7 +254,7 @@
         const infoDiv = document.createElement('div');
         infoDiv.innerHTML = `
           <strong>${escapeHtml(u.accountName)} • ${badge}${proBadge}</strong>
-          <small>WhatsApp: +${escapeHtml(u.whatsappNumber)} • Alert: ${escapeHtml(u.alertTime || '09:00')} • Joined ${joined}</small>
+          <small>WhatsApp: ${escapeHtml(maskWhatsappNumber(u.whatsappNumber))} • Alert: ${escapeHtml(u.alertTime || '09:00')} • Joined ${joined}</small>
         `;
 
         const rightBox = document.createElement('div');
@@ -310,6 +329,12 @@
 
     cachedRatingsData = ratingData || { cloudReady: false, avgRating: 0, totalCount: 0, ratings: [] };
     renderAdminRatingsSection();
+
+    const warnEl = $('adminDefaultPassWarning');
+    if (warnEl) {
+      const currentPass = sessionStorage.getItem(ADMIN_PASS_TEMP) || '';
+      warnEl.classList.toggle('hidden', currentPass !== '202699');
+    }
   }
 
   function syncView() {
@@ -399,10 +424,11 @@
       return;
     }
     try {
+      const adminPasscodeHash = await getPasscodeHash();
       const res = await fetch(`${backendBase()}/api/whatsapp/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: phone, accountName: 'ShelfGuard Admin Test' }),
+        body: JSON.stringify({ to: phone, accountName: 'ShelfGuard Admin Test', adminPasscodeHash }),
       });
       const data = await res.json().catch(() => ({}));
       out.textContent = res.ok && data.ok ? `✅ Sent test WhatsApp to ${phone}!` : `❌ ${data.reason || data.error || 'WHATSAPP_TOKEN not set on backend'}`;
@@ -416,7 +442,12 @@
   $('btnAdminRunSweep').addEventListener('click', async () => {
     const out = $('adminWaResult');
     try {
-      const res = await fetch(`${backendBase()}/api/alerts/sweep`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const adminPasscodeHash = await getPasscodeHash();
+      const res = await fetch(`${backendBase()}/api/alerts/sweep`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminPasscodeHash }),
+      });
       const data = await res.json().catch(() => ({}));
       out.textContent = res.ok && data.ok ? `✅ Sweep checked (${(data.triggered || []).length} alert(s) triggered).` : `❌ ${data.error || 'Sweep failed'}`;
       out.classList.remove('hidden');
@@ -429,14 +460,7 @@
   $('btnAdminLogout').addEventListener('click', () => {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     sessionStorage.removeItem(ADMIN_PASS_TEMP);
-    $('adminRatingFilterTabs')?.querySelectorAll('[data-rating-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeRatingFilter = btn.dataset.ratingFilter || 'all';
-      renderAdminRatingsSection();
-    });
-  });
-
-  syncView();
+    syncView();
   });
 
   $('adminPinChangeForm').addEventListener('submit', async (e) => {
@@ -455,6 +479,7 @@
     localStorage.setItem(ADMIN_PIN_KEY, nextPin);
     sessionStorage.setItem(ADMIN_PASS_TEMP, nextPin);
     $('adminNewPasscode').value = '';
+    if ($('adminDefaultPassWarning')) $('adminDefaultPassWarning').classList.toggle('hidden', nextPin !== '202699');
     showToast('Admin passcode updated!');
   });
 

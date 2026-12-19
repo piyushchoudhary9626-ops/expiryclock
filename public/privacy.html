@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>ShelfGuard — Privacy Policy &amp; Data Safety</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #0f766e;
+      --accent-soft: #ecfdf5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+        --accent: #14b8a6;
+        --accent-soft: rgba(20, 184, 166, 0.12);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 20px 14px 48px;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    .back-btn {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 20px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 6px; }
+    strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top-bar">
+      <a href="./index.html" class="brand">
+        <img src="./icon.svg" alt="ShelfGuard" />
+        <div>
+          <h1>ShelfGuard Privacy Policy</h1>
+        </div>
+      </a>
+      <a href="./index.html" class="back-btn">← Open ShelfGuard</a>
+    </div>
+
+    <section class="card">
+      <span class="badge">DPDP Act 2023 &amp; Google Play Compliant</span>
+      <h2>Your Data Belongs Strictly to You</h2>
+      <p>
+        <strong>ShelfGuard</strong> is designed for tracking household groceries, medicines, and retail shop expiry dates.
+        We collect only the minimum information required to provide expiry tracking, automated reminders, and cloud backup across your devices.
+        We <strong>never sell, rent, or trade</strong> your personal information or inventory records to advertisers, data brokers, or third parties.
+      </p>
+      <p><strong>Effective Date:</strong> December 2026</p>
+    </section>
+
+    <section class="card">
+      <h2>1. Data We Collect &amp; Why</h2>
+      <ul>
+        <li><strong>Account Name &amp; Type (Home/Shop):</strong> Used to label your personal or shop ledger.</li>
+        <li><strong>WhatsApp Phone Number:</strong> Collected only when you register an account and used exclusively to identify your account and deliver expiry reminder messages you opt into.</li>
+        <li><strong>Inventory &amp; Expiry Items:</strong> Product names, quantities, prices, and expiry dates that you choose to store so you receive timely reminders and savings insights.</li>
+        <li><strong>Optional App Feedback &amp; Ratings:</strong> Star ratings and comments you choose to submit to help improve the app.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>2. Security &amp; Privacy Safeguards</h2>
+      <ul>
+        <li><strong>Hashed PINs:</strong> Your login PIN is hashed using industry-standard <strong>SHA-256</strong> before cloud verification and local persistence—never stored in plain text.</li>
+        <li><strong>Encrypted Transit:</strong> All communication with our cloud database and reminder service occurs over HTTPS/TLS.</li>
+        <li><strong>Minimal Admin Visibility:</strong> Administrative overview dashboards only display aggregate counts and masked identifiers (<code>••••XXXX</code>)—never full user mobile numbers or private item lists.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>3. Device Permissions</h2>
+      <ul>
+        <li><strong>Camera:</strong> Used solely when you tap <em>Scan QR / Barcode</em> to read product barcodes or ShelfGuard QR stickers. Images are processed in real time and never uploaded for facial recognition or profiling.</li>
+        <li><strong>Microphone (Voice Add):</strong> Used strictly when you tap the mic button to speak an item name or expiry date using your device/browser speech service.</li>
+        <li><strong>Notifications:</strong> Used to deliver local or daily expiry reminders at the alert time you choose.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>4. Third-Party Services</h2>
+      <ul>
+        <li><strong>Cloud Sync &amp; Storage (Supabase):</strong> Securely hosts your synchronized account and item ledger when online.</li>
+        <li><strong>WhatsApp Cloud API (Meta):</strong> Receives only your destination number and expiry summary when you trigger a test message or when daily expiry alerts are enabled and due.</li>
+        <li><strong>Open Food Facts:</strong> Barcode numbers (without any personal identity) may be queried online to auto-fill packaged product names.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>5. Your Rights, Export &amp; Account Deletion</h2>
+      <p>
+        Under the Digital Personal Data Protection Act (DPDP Act, 2023) and Google Play User Data policies, you have full control over your data:
+      </p>
+      <ul>
+        <li><strong>Export Anytime:</strong> Download your inventory and savings history as an Excel spreadsheet from <strong>☰ Menu → Export / Share</strong>.</li>
+        <li><strong>Instant Permanent Deletion:</strong> Delete your account and all associated items, history, and reminder logs permanently at any time inside the app via <strong>☰ Menu → Account Settings → Delete Account</strong>.</li>
+        <li><strong>Feedback &amp; Grievance Contact:</strong> You can also submit a privacy request or feedback inside the app via <strong>☰ Menu → Rate / Feedback</strong> or email the developer contact listed on the ShelfGuard Store page.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

@@ -68,16 +68,27 @@
     return { activeUserId: null, users: [], metrics: { installs: 0 } };
   }
 
+  async function sha256HexLocal(text) {
+    if (window.ShelfGuardCloud?.sha256Hex) {
+      return window.ShelfGuardCloud.sha256Hex(text);
+    }
+    const data = new TextEncoder().encode(String(text || ''));
+    const hashBuf = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
   function normalizeUser(u) {
     const type = u?.type === 'shop' ? 'shop' : 'home';
     const rawWa = String(u?.whatsappNumber || '');
     const cleanWa = normalizeWhatsapp(rawWa) || rawWa.replace(/\D/g, '');
-    return {
+    const normalized = {
       id: String(u?.id || `usr_${Date.now()}`),
       type,
       accountName: String(u?.accountName || (type === 'shop' ? 'My Shop' : 'My Home')),
       whatsappNumber: cleanWa,
-      pin: String(u?.pin || ''),
+      pinHash: String(u?.pinHash || '').toLowerCase(),
       defaultReminderDays: Number(u?.defaultReminderDays || (type === 'shop' ? 15 : 3)),
       alertTime: /^\d{2}:\d{2}$/.test(String(u?.alertTime || '')) ? u.alertTime : '09:00',
       notificationsEnabled: u?.notificationsEnabled !== false,
@@ -91,6 +102,36 @@
       items: Array.isArray(u?.items) ? u.items : [],
       history: Array.isArray(u?.history) ? u.history : [],
     };
+    if (!normalized.pinHash && u?.pin) {
+      normalized.pin = String(u.pin);
+    }
+    return normalized;
+  }
+
+  function sanitizeStoreForStorage(rawStore) {
+    return {
+      ...rawStore,
+      users: (rawStore?.users || []).map((u) => {
+        const { pin, ...safeUser } = u;
+        return safeUser;
+      }),
+    };
+  }
+
+  async function ensureUserPinHashes() {
+    let migrated = false;
+    for (const u of store.users || []) {
+      if (u.pin) {
+        if (!u.pinHash) {
+          u.pinHash = await sha256HexLocal(u.pin);
+        }
+        delete u.pin;
+        migrated = true;
+      }
+    }
+    if (migrated) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStoreForStorage(store)));
+    }
   }
 
   function deduplicateUsers(rawUsers) {
@@ -209,12 +250,17 @@
   }
 
   async function saveStore(syncRemote = true) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    const acct = getActiveAccount();
+    if (acct && acct.pin) {
+      if (!acct.pinHash) acct.pinHash = await sha256HexLocal(acct.pin);
+      delete acct.pin;
+    }
+    const safeStore = sanitizeStoreForStorage(store);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(safeStore));
     if (syncRemote) {
-      const acct = getActiveAccount();
-      if (cloudEnabled() && acct && acct.pin && !String(acct.id).startsWith('demo_')) {
+      if (cloudEnabled() && acct && acct.pinHash && !String(acct.id).startsWith('demo_')) {
         try {
-          await window.ShelfGuardCloud.syncAccount(acct, acct.pin);
+          await window.ShelfGuardCloud.syncAccount(acct, { pinHash: acct.pinHash });
         } catch {
           // Offline fallback continues via localStorage
         }
@@ -223,7 +269,7 @@
         await fetch(`${apiBase()}/api/store`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(store),
+          body: JSON.stringify(safeStore),
         });
       } catch {
         // Static hosting or offline mode uses localStorage seamlessly
@@ -253,7 +299,8 @@
       const remote = normalizeStore(await res.json());
       if (remote.users.length > 0 && store.users.length === 0) {
         store = remote;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        await ensureUserPinHashes();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStoreForStorage(store)));
         render();
       }
     } catch {
@@ -3802,10 +3849,16 @@
     }
 
     try {
+      const pinHash = acct.pinHash || (acct.pin ? await sha256HexLocal(acct.pin) : '');
       const res = await fetch(`${apiBase()}/api/whatsapp/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: phone, accountName: acct.accountName }),
+        body: JSON.stringify({
+          to: phone,
+          accountName: acct.accountName,
+          accountId: acct.id,
+          pinHash,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
@@ -4450,6 +4503,7 @@
       }
       errEl.classList.add('hidden');
 
+      const pinHash = await sha256HexLocal(pin);
       if (cloudEnabled()) {
         const cloudRes = await window.ShelfGuardCloud.signup({
           type: signupType,
@@ -4468,7 +4522,7 @@
           errEl.classList.remove('hidden');
           return;
         }
-        const cloudUser = normalizeUser({ ...cloudRes.user, pin });
+        const cloudUser = normalizeUser({ ...cloudRes.user, pinHash });
         store.users = store.users.filter(
           (u) => !(normalizeWhatsapp(u.whatsappNumber) === phone && u.type === signupType)
         );
@@ -4489,7 +4543,7 @@
         type: signupType,
         accountName: name,
         whatsappNumber: phone,
-        pin,
+        pinHash,
         defaultReminderDays: remindDays,
         alertTime,
         notificationsEnabled: pushEnabled,
@@ -4520,6 +4574,7 @@
       const phone = normalizeWhatsapp($('loginWhatsapp').value);
       const pin = $('loginPin').value.trim();
 
+      const pinHash = await sha256HexLocal(pin);
       if (cloudEnabled()) {
         const cloudLogin = await window.ShelfGuardCloud.login({
           type: loginType,
@@ -4528,7 +4583,7 @@
         });
         if (cloudLogin.ok && cloudLogin.user) {
           errEl.classList.add('hidden');
-          const syncedUser = normalizeUser({ ...cloudLogin.user, pin });
+          const syncedUser = normalizeUser({ ...cloudLogin.user, pinHash });
           const idx = store.users.findIndex((u) => u.id === syncedUser.id);
           if (idx !== -1) store.users[idx] = syncedUser;
           else store.users.push(syncedUser);
@@ -4545,14 +4600,15 @@
         }
       }
 
+      const pinMatches = (u) => (u.pinHash ? u.pinHash === pinHash : u.pin === pin);
       let match = selectedLoginUserId
         ? store.users.find(
-            (u) => u.id === selectedLoginUserId && normalizeWhatsapp(u.whatsappNumber) === phone && u.pin === pin
+            (u) => u.id === selectedLoginUserId && normalizeWhatsapp(u.whatsappNumber) === phone && pinMatches(u)
           )
         : null;
       if (!match) {
         match = store.users.find(
-          (u) => normalizeWhatsapp(u.whatsappNumber) === phone && u.type === loginType && u.pin === pin
+          (u) => normalizeWhatsapp(u.whatsappNumber) === phone && u.type === loginType && pinMatches(u)
         );
       }
 
@@ -4561,6 +4617,8 @@
         errEl.classList.remove('hidden');
         return;
       }
+      if (!match.pinHash) match.pinHash = pinHash;
+      delete match.pin;
       errEl.classList.add('hidden');
       selectedLoginUserId = null;
       returnUserIdBeforeSwitch = null;
@@ -4640,7 +4698,10 @@
         return;
       }
       errEl.classList.add('hidden');
-      if (target) target.pin = newPin;
+      if (target) {
+        target.pinHash = await sha256HexLocal(newPin);
+        delete target.pin;
+      }
       saveStore(false);
       $('loginForgotPanel').classList.add('hidden');
       $('resetAccountName').value = '';
@@ -5299,7 +5360,7 @@
       executeDeleteAccount(target, { whatsappNumber: enteredPhone });
     });
 
-    $('deleteAccountForm').addEventListener('submit', (e) => {
+    $('deleteAccountForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const target = store.users.find((u) => u.id === pendingDeleteUserId);
       if (!target) {
@@ -5308,14 +5369,18 @@
       }
       const enteredPin = $('deleteAccountPin').value.trim();
       const errEl = $('deleteAccountError');
-      if (!enteredPin || enteredPin !== target.pin) {
+      const enteredHash = enteredPin ? await sha256HexLocal(enteredPin) : '';
+      const validPin = Boolean(
+        enteredPin && (target.pinHash ? target.pinHash === enteredHash : target.pin === enteredPin)
+      );
+      if (!validPin) {
         errEl.textContent = 'Incorrect PIN. Use "Forgot PIN?" below if you do not remember it.';
         errEl.classList.remove('hidden');
         $('deleteAccountPin').focus();
         return;
       }
       errEl.classList.add('hidden');
-      executeDeleteAccount(target, { pin: enteredPin });
+      executeDeleteAccount(target, { pinHash: enteredHash });
     });
 
     $('btnClearAccount').addEventListener('click', () => {
@@ -6305,6 +6370,7 @@
           ['4. 📅 एक्सपायरी कैलेंडर और महीने की बचत', 'ऊपर दिए कैलेंडर में किसी भी तारीख पर टैप करके देखें कि उस दिन क्या एक्सपायर होने वाला है, और Savings & Calendar में हर महीने की बचत (₹) देखें।'],
           ['5. 🏷️ दुकान के लिए डिस्काउंट ऑफ़र (WhatsApp)', 'दुकान खाते में Clearance Deals से कम बचे दिनों वाले सामान पर छूट % चुनकर ग्राहकों को भेजने लायक WhatsApp ऑफ़र मैसेज तैयार करें। नियम बदलने के लिए Edit Rules दबाएं।'],
           ['6. ✅ बिक गया / हो गया, रिमाइंडर और रिपोर्ट', 'सामान बिकने या इस्तेमाल होने पर Mark Sold / Finished दबाएं (कन्फर्मेशन के साथ ताकि गलती से न हटे)। रोज़ाना एक्सपायरी अलर्ट पाएं और ज़रूरत पड़ने पर Export / Share से Excel रिपोर्ट निकालें।'],
+          ['7. 🔒 प्राइवेसी, सुरक्षा और आपका डेटा कंट्रोल', 'आपका PIN एन्क्रिप्टेड (SHA-256) रहता है और एडमिन पैनल में भी आपका पूरा मोबाइल नंबर छिपा (••••XXXX) रहता है। आपका डेटा किसी तीसरे पक्ष को नहीं बेचा जाता। आप कभी भी Excel रिपोर्ट डाउनलोड कर सकते हैं या ☰ Menu → Account Settings → Delete Account से अपना सारा डेटा हमेशा के लिए डिलीट कर सकते हैं।'],
         ]
       : [
           ['1. 🏠 Home & 🏪 Shop Accounts', 'Use separate accounts for your home kitchen/medicines and your shop stock. Switch or add accounts anytime from the ☰ Menu — your list stays saved safely on your account.'],
@@ -6313,10 +6379,16 @@
           ['4. 📅 Expiry Calendar & Monthly Savings', 'Tap any date at the top or open Savings & Calendar to see what expires on each day and how much money (₹) you saved every month.'],
           ['5. 🏷️ Discount Offers & WhatsApp Share', 'Shop accounts can pick items nearing expiry in Clearance Deals and send a ready-made discount offer message on WhatsApp. Adjust when items appear under Edit Rules.'],
           ['6. ✅ Mark Sold / Finished, Alerts & Reports', 'Tap Mark Sold (or Mark Finished) when an item is sold or used — a quick confirmation prevents mistakes. Turn on reminders for daily alerts and use Export / Share whenever you want an Excel report.'],
+          ['7. 🔒 Privacy, Security & Data Control', 'Your account PIN is SHA-256 hashed (never stored in plain text) and phone numbers are masked (••••XXXX) on admin screens. Your inventory and number are used only for your expiry tracking & alerts—never sold or shared with third-party marketers. You can export your data or permanently delete your account anytime in ☰ Menu → Account Settings → Delete Account.'],
         ];
-    body.innerHTML = steps
-      .map(([title, desc]) => `<div class="help-step"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(desc)}</p></div>`)
-      .join('');
+    const privacyLabel = hi ? '📜 पूरी Privacy Policy पढ़ें' : '📜 Read Full Privacy Policy & Data Safety';
+    body.innerHTML =
+      steps
+        .map(([title, desc]) => `<div class="help-step"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(desc)}</p></div>`)
+        .join('') +
+      `<div class="help-step" style="text-align:center;">
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">${privacyLabel}</a>
+      </div>`;
   }
 
   function renderClearanceItemsList(acct) {
@@ -6425,7 +6497,9 @@
   setSignupType('home');
   setLoginType('home');
   render();
-  fetchServerStatusAndHydrate().then(() => runAutoExpiryEngine());
+  ensureUserPinHashes()
+    .then(() => fetchServerStatusAndHydrate())
+    .then(() => runAutoExpiryEngine());
   setInterval(() => runAutoExpiryEngine(), 60 * 1000);
 
   if (window.Capacitor?.Plugins?.App?.addListener) {
