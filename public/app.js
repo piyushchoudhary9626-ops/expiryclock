@@ -545,6 +545,21 @@
       : `${acct.accountName}: Household groceries, dairy & medicines.`;
     $('activeWaPill').textContent = `💬 WhatsApp Alerts: ${formatDisplayWhatsapp(acct.whatsappNumber)}`;
 
+    if ($('searchInput')) {
+      $('searchInput').placeholder = currentLang === 'hi'
+        ? (shop ? 'आइटम का नाम, बारकोड, कैटेगरी या बैच खोजें...' : 'आइटम का नाम, बारकोड या कैटेगरी खोजें...')
+        : (shop ? 'Search by item name, barcode, category, or batch...' : 'Search by item name, barcode, or category...');
+    }
+    if ($('stickerModalSubtitle')) {
+      $('stickerModalSubtitle').textContent = currentLang === 'hi'
+        ? (shop
+            ? 'पैकेट, डिब्बे या दुकान की शेल्फ पर चिपकाने के लिए QR स्टिकर बनाएं — स्कैन करते ही पूरी डिटेल भर जाएगी।'
+            : 'रसोई के डिब्बों, दवाइयों या घर के सामान के लिए QR स्टिकर बनाएं — स्कैन करते ही पूरी डिटेल भर जाएगी।')
+        : (shop
+            ? 'Print and attach a scannable label to packs, boxes, or shop shelves. Scanning it auto-fills item details in ShelfGuard.'
+            : 'Print and attach a scannable label to kitchen jars, containers, or medicine boxes. Scanning it auto-fills details in ShelfGuard.');
+    }
+
     $('statSoonHint').textContent = `Within ${defaultDays} days`;
     $('statSafeHint').textContent = `> ${defaultDays} days left`;
     document.querySelectorAll('.shop-only').forEach((el) => el.classList.toggle('hidden', !shop));
@@ -580,8 +595,12 @@
     $('statExpired').textContent = String(expiredCount);
     $('statSafe').textContent = String(safeCount);
     $('statSaved').textContent = `₹${savedValue}`;
-    $('statSoonHint').textContent = soonValue > 0 ? `Within ${defaultDays}d • ₹${soonValue} risk` : `Within ${defaultDays} days`;
-    $('statExpiredHint').textContent = expiredValue > 0 ? `₹${expiredValue} loss risk` : 'Needs attention';
+    $('statSoonHint').textContent = soonValue > 0
+      ? (shop ? `Within ${defaultDays}d • ₹${soonValue} risk` : `Within ${defaultDays}d • ₹${soonValue} value`)
+      : `Within ${defaultDays} days`;
+    $('statExpiredHint').textContent = expiredValue > 0
+      ? (shop ? `₹${expiredValue} loss risk` : `₹${expiredValue} expired`)
+      : 'Needs attention';
     $('statSavedCount').textContent = `${acct.history.length} items completed`;
     $('alertCountBadge').textContent = String(soonCount + expiredCount);
 
@@ -771,8 +790,8 @@
           : `No items in ${acct.accountName}`;
       $('emptyDesc').textContent =
         activeFilter === 'history'
-          ? 'Items you mark as Finished or Sold will appear here.'
-          : 'Scan a QR/barcode or click "Add Item Manually" to create your first entry.';
+          ? (shop ? 'Items you mark as Sold will appear here.' : 'Items you mark as Finished will appear here.')
+          : 'Scan a QR/barcode or click "Add Item" to create your first entry.';
       return;
     }
 
@@ -857,7 +876,7 @@
       <div class="item-actions">
         <button type="button" class="btn btn-sm btn-finish" data-action="finish">${finishLabel}</button>
         <button type="button" class="btn btn-sm btn-outline" data-action="edit">${editLabel}</button>
-        <button type="button" class="btn btn-sm btn-outline" data-action="sticker">${stickerLabel}</button>
+        ${shop ? `<button type="button" class="btn btn-sm btn-outline" data-action="sticker">${stickerLabel}</button>` : ''}
         <button type="button" class="btn btn-sm btn-outline" data-action="whatsapp">${waLabel}</button>
         <button type="button" class="btn btn-sm btn-danger-outline" data-action="delete">${deleteLabel}</button>
       </div>
@@ -876,7 +895,11 @@
   function buildHistoryCard(entry) {
     const card = document.createElement('article');
     card.className = 'item-card status-history';
-    const outcomeText = entry.outcome === 'used' ? 'Completed / Sold' : 'Removed';
+    const shop = isShopAccount();
+    const hi = currentLang === 'hi';
+    const outcomeText = entry.outcome === 'used'
+      ? (hi ? (shop ? 'बिक गया' : 'इस्तेमाल हुआ') : (shop ? 'Sold' : 'Used / Finished'))
+      : (hi ? 'हटाया गया' : 'Removed');
     card.innerHTML = `
       <div class="item-top">
         <div>
@@ -1198,6 +1221,9 @@
     $('fieldBatch').value = prefill?.batch || '';
     $('fieldRack').value = prefill?.rack || '';
     $('fieldNotes').value = prefill?.notes || '';
+    $('fieldNotes').placeholder = isShopAccount()
+      ? 'e.g. Front shelf / Supplier note'
+      : 'e.g. Keep refrigerated / Kitchen shelf';
     openModal('itemModal');
     setTimeout(() => {
       if (prefill?.name && !$('fieldExpiry').value) {

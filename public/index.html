@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=66" />
+  <link rel="stylesheet" href="./styles.css?v=67" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -604,7 +604,7 @@
         <button type="button" class="close-btn" data-close="stickerModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="muted-note">Print and attach a scannable label to containers, medicine boxes, or shop shelves. Scanning it auto-fills item details in ShelfGuard.</p>
+        <p class="muted-note" id="stickerModalSubtitle">Print and attach a scannable label to containers, medicine boxes, or shop shelves. Scanning it auto-fills item details in ShelfGuard.</p>
         <div class="form-grid">
           <div class="form-group">
             <label for="stkName">Item Name *</label>
@@ -896,7 +896,7 @@
       <button type="button" class="drawer-item shop-only hidden" data-drawer-action="discount-rules"><span>🛠️</span><span data-i18n="drawer_discount_rules">Discount Offer Rules</span></button>
       <button type="button" class="drawer-item" data-drawer-action="analytics"><span>📅</span><span data-i18n="drawer_analytics">Savings &amp; Calendar</span></button>
       <button type="button" class="drawer-item" data-drawer-action="sticker"><span>🏷️</span><span data-i18n="drawer_sticker">Create QR Sticker</span></button>
-      <button type="button" class="drawer-item" data-drawer-action="import"><span>📥</span><span data-i18n="drawer_import">Import Items (Excel / CSV)</span></button>
+      <button type="button" class="drawer-item shop-only hidden" data-drawer-action="import"><span>📥</span><span data-i18n="drawer_import">Import Items (Excel / CSV)</span></button>
       <button type="button" class="drawer-item" data-drawer-action="export"><span>📊</span><span data-i18n="drawer_export">Export / Share Excel</span></button>
       <button type="button" class="drawer-item" data-drawer-action="switch"><span>👤</span><span data-i18n="drawer_switch">Switch Account</span></button>
       <button type="button" class="drawer-item" data-drawer-action="pro">
@@ -1007,7 +1007,7 @@
             <button type="button" class="pro-plan-card" data-pro-plan="yearly">
               <strong>Yearly Saver</strong>
               <span class="pro-price" id="proYearlyPriceText">₹799 / year</span>
-              <small>Save 33% • Best for Shops</small>
+              <small>Save 33% • Best Value</small>
             </button>
           </div>
 
@@ -1242,8 +1242,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=66" defer></script>
-  <script src="./cloud.js?v=66" defer></script>
-  <script src="./app.js?v=66" defer></script>
+  <script src="./config.js?v=67" defer></script>
+  <script src="./cloud.js?v=67" defer></script>
+  <script src="./app.js?v=67" defer></script>
 </body>
 </html>
