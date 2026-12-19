@@ -270,23 +270,29 @@
     }
     const safeStore = sanitizeStoreForStorage(store);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(safeStore));
-    if (syncRemote) {
+    const saveRemoteWork = async () => {
       if (cloudEnabled() && acct && acct.pinHash && !String(acct.id).startsWith('demo_')) {
         try {
           await window.ShelfGuardCloud.syncAccount(acct, { pinHash: acct.pinHash });
         } catch {
           // Offline fallback continues via localStorage
         }
+        return;
       }
-      try {
-        await fetch(`${apiBase()}/api/store`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(safeStore),
-        });
-      } catch {
-        // Static hosting or offline mode uses localStorage seamlessly
+      if (!cloudEnabled()) {
+        try {
+          await fetch(`${apiBase()}/api/store`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(safeStore),
+          });
+        } catch {
+          // Static hosting or offline mode uses localStorage seamlessly
+        }
       }
+    };
+    if (syncRemote) {
+      await saveRemoteWork();
     }
   }
 
@@ -884,13 +890,13 @@
       </div>
     `;
 
-    card.querySelector('[data-action="dec"]').addEventListener('click', () => adjustQty(item.id, -1));
-    card.querySelector('[data-action="inc"]').addEventListener('click', () => adjustQty(item.id, 1));
-    card.querySelector('[data-action="finish"]').addEventListener('click', () => requestMarkFinished(item.id, 'used'));
-    card.querySelector('[data-action="whatsapp"]').addEventListener('click', () => shareSingleWhatsApp(item, st));
-    card.querySelector('[data-action="sticker"]').addEventListener('click', () => openStickerForItem(item));
-    card.querySelector('[data-action="edit"]').addEventListener('click', () => openItemModal(item));
-    card.querySelector('[data-action="delete"]').addEventListener('click', () => requestRemoveItem(item.id));
+    card.querySelector('[data-action="dec"]')?.addEventListener('click', () => adjustQty(item.id, -1));
+    card.querySelector('[data-action="inc"]')?.addEventListener('click', () => adjustQty(item.id, 1));
+    card.querySelector('[data-action="finish"]')?.addEventListener('click', () => requestMarkFinished(item.id, 'used'));
+    card.querySelector('[data-action="whatsapp"]')?.addEventListener('click', () => shareSingleWhatsApp(item, st));
+    card.querySelector('[data-action="sticker"]')?.addEventListener('click', () => openStickerForItem(item));
+    card.querySelector('[data-action="edit"]')?.addEventListener('click', () => openItemModal(item));
+    card.querySelector('[data-action="delete"]')?.addEventListener('click', () => requestRemoveItem(item.id));
     return card;
   }
 
@@ -4922,7 +4928,9 @@
       }
     });
 
+    let isSavingItem = false;
     async function handleSaveItem(keepOpenForNext = false) {
+      if (isSavingItem) return;
       if (!$('itemForm').reportValidity()) return;
       const hi = currentLang === 'hi';
       if (!$('fieldExpiry').value) {
@@ -4945,65 +4953,82 @@
         return;
       }
       const acct = getActiveAccount();
-      const id = $('fieldId').value.trim();
-      const existing = id ? acct.items.find((i) => i.id === id) : null;
-      const itemData = {
-        id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
-        createdAt: existing?.createdAt || Date.now(),
-        code: $('fieldCode').value.trim(),
-        stickerCode: $('fieldCode').value.trim().startsWith('SG|')
-          ? $('fieldCode').value.trim()
-          : (existing?.stickerCode || ''),
-        name: $('fieldName').value.trim(),
-        category: $('fieldCategory').value,
-        expiryDate: $('fieldExpiry').value,
-        qty: Math.round(qtyNum * 100) / 100,
-        unit: $('fieldUnit')?.value || 'pcs',
-        price: Math.round(priceNum * 100) / 100,
-        remindDays: Number($('fieldRemindDays').value || acct.defaultReminderDays || 3),
-        batch: $('fieldBatch').value.trim(),
-        rack: $('fieldRack').value.trim(),
-        notes: $('fieldNotes').value.trim(),
-      };
+      if (!acct) return;
 
-      if (itemData.code && !itemData.code.startsWith('SG|')) {
-        barcodeCatalog[itemData.code] = {
-          name: itemData.name,
-          category: itemData.category,
-          price: itemData.price || '',
+      isSavingItem = true;
+      const submitBtn = $('itemForm')?.querySelector('button[type="submit"]');
+      const nextBtn = $('btnSaveAndNext');
+      if (submitBtn) submitBtn.disabled = true;
+      if (nextBtn) nextBtn.disabled = true;
+
+      try {
+        const id = $('fieldId').value.trim();
+        const existing = id ? acct.items.find((i) => i.id === id) : null;
+        const itemData = {
+          id: id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+          createdAt: existing?.createdAt || Date.now(),
+          code: $('fieldCode').value.trim(),
+          stickerCode: $('fieldCode').value.trim().startsWith('SG|')
+            ? $('fieldCode').value.trim()
+            : (existing?.stickerCode || ''),
+          name: $('fieldName').value.trim(),
+          category: $('fieldCategory').value,
+          expiryDate: $('fieldExpiry').value,
+          qty: Math.round(qtyNum * 100) / 100,
+          unit: $('fieldUnit')?.value || 'pcs',
+          price: Math.round(priceNum * 100) / 100,
+          remindDays: Number($('fieldRemindDays').value || acct.defaultReminderDays || 3),
+          batch: $('fieldBatch').value.trim(),
+          rack: $('fieldRack').value.trim(),
+          notes: $('fieldNotes').value.trim(),
         };
-        localStorage.setItem(CATALOG_KEY, JSON.stringify(barcodeCatalog));
-      }
 
-      if (id) {
-        const idx = acct.items.findIndex((i) => i.id === id);
-        if (idx !== -1) acct.items[idx] = itemData;
-      } else {
-        acct.items.unshift(itemData);
-      }
+        if (itemData.code && !itemData.code.startsWith('SG|')) {
+          barcodeCatalog[itemData.code] = {
+            name: itemData.name,
+            category: itemData.category,
+            price: itemData.price || '',
+          };
+          localStorage.setItem(CATALOG_KEY, JSON.stringify(barcodeCatalog));
+        }
 
-      await saveStore();
-      render();
-      runAutoExpiryEngine();
+        if (id) {
+          const idx = acct.items.findIndex((i) => i.id === id);
+          if (idx !== -1) acct.items[idx] = itemData;
+        } else {
+          acct.items.unshift(itemData);
+        }
 
-      if (keepOpenForNext && !id) {
-        refreshNameHistoryDatalist(acct);
-        $('fieldId').value = '';
-        $('fieldCode').value = '';
-        $('fieldName').value = '';
-        $('fieldExpiry').value = '';
-        $('fieldQty').value = '';
-        if ($('fieldUnit')) $('fieldUnit').value = 'pcs';
-        $('fieldPrice').value = '';
-        $('fieldBatch').value = '';
-        $('fieldRack').value = '';
-        $('fieldNotes').value = '';
-        $('expiryScanHint').classList.add('hidden');
-        $('fieldName').focus();
-        showToast(`"${itemData.name}" saved! Add next item.`);
-      } else {
-        closeModal('itemModal');
-        showToast(`"${itemData.name}" saved to ${acct.accountName}!`);
+        // Persist locally immediately & update UI right away so slow network never causes duplicate taps
+        const syncPromise = saveStore();
+        render();
+        runAutoExpiryEngine();
+
+        if (keepOpenForNext && !id) {
+          refreshNameHistoryDatalist(acct);
+          $('fieldId').value = '';
+          $('fieldCode').value = '';
+          $('fieldName').value = '';
+          $('fieldExpiry').value = '';
+          $('fieldQty').value = '';
+          if ($('fieldUnit')) $('fieldUnit').value = 'pcs';
+          $('fieldPrice').value = '';
+          $('fieldBatch').value = '';
+          $('fieldRack').value = '';
+          $('fieldNotes').value = '';
+          $('expiryScanHint').classList.add('hidden');
+          $('fieldName').focus();
+          showToast(`"${itemData.name}" saved! Add next item.`);
+        } else {
+          closeModal('itemModal');
+          showToast(`"${itemData.name}" saved to ${acct.accountName}!`);
+        }
+
+        await syncPromise.catch(() => {});
+      } finally {
+        isSavingItem = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (nextBtn) nextBtn.disabled = false;
       }
     }
 

@@ -993,6 +993,10 @@ body {
     box-shadow: 0 -8px 25px rgba(15, 23, 42, 0.08);
   }
 
+  #appShell:not(.theme-shop) .mobile-nav {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
   .mnav-btn {
     position: relative;
     border: none;
