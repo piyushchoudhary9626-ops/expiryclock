@@ -5664,19 +5664,88 @@
     const out = { name: '', expiryDate: '', price: '', qty: '', unit: 'pcs' };
     if (!raw) return out;
 
-    const hindiMonthMap = {
-      जनवरी: 'january', फरवरी: 'february', मार्च: 'march', अप्रैल: 'april', मई: 'may', जून: 'june',
-      जुलाई: 'july', अगस्त: 'august', सितंबर: 'september', अक्टूबर: 'october', नवंबर: 'november', दिसंबर: 'december',
-      din: 'days', दिन: 'days', mahina: 'months', mahine: 'months', महीना: 'months', महीने: 'months',
-      saal: 'years', साल: 'years', kal: 'tomorrow', कल: 'tomorrow', aaj: 'today', आज: 'today',
-      rupaye: 'rupees', रुपया: 'rupees', रुपये: 'rupees', rupaye_: 'rupees',
-      किलो: 'kg', ग्राम: 'g', लीटर: 'L', पैकेट: 'pkt', डिब्बा: 'box', पीस: 'pcs',
-    };
+    // 0. Normalize Unicode native Indian digits (Devanagari, Bengali, Gujarati, Gurmukhi) -> ASCII 0-9
+    const digitScripts = [0x0966, 0x09e6, 0x0ae6, 0x0a66];
+    let work = raw.replace(/[\u0966-\u096f\u09e6-\u09ef\u0ae6-\u0aef\u0a66-\u0a6f]/g, (ch) => {
+      const code = ch.charCodeAt(0);
+      for (const base of digitScripts) {
+        if (code >= base && code <= base + 9) return String(code - base);
+      }
+      return ch;
+    });
 
-    let work = raw;
-    for (const [hiWord, enWord] of Object.entries(hindiMonthMap)) {
-      work = work.replace(new RegExp(`(^|\\s)${hiWord}(?=\\s|$)`, 'gi'), `$1${enWord}`);
+    // Clean attached punctuation like "quantity: 27," or "₹12/-" while preserving decimals and slash/dash dates
+    work = work
+      .replace(/₹\s*/g, '₹ ')
+      .replace(/\/-/g, ' ')
+      .replace(/[,;:]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Multilingual token normalization (Unicode boundary safe - works for Devanagari & Latin)
+    const tokenMap = [
+      // Hindi / Hinglish / regional month names -> English
+      ['जनवरी|janwari|janvari', 'january'],
+      ['फ़रवरी|फरवरी|farwari|farvari|february|febuary', 'february'],
+      ['मार्च|maarch', 'march'],
+      ['अप्रैल|aprail|april', 'april'],
+      ['मई|mai', 'may'],
+      ['जून|joon', 'june'],
+      ['जुलाई|julai', 'july'],
+      ['अगस्त|agast', 'august'],
+      ['सितंबर|सितम्बर|sitambar', 'september'],
+      ['अक्टूबर|अक्तूबर|aktubar|octubar', 'october'],
+      ['नवंबर|नवम्बर|navambar', 'november'],
+      ['दिसंबर|दिसम्बर|disambar', 'december'],
+      // Time / relative words
+      ['दिन|दिनों|dinon|din', 'days'],
+      ['महीना|महीने|mahina|mahine', 'months'],
+      ['साल|वर्ष|saal|baras', 'years'],
+      ['कल|kal', 'tomorrow'],
+      ['आज|aaj', 'today'],
+      ['एक्सपायरी|एक्सपायर|तारीख|तारीक|मियाद|tarikh|tareekh|miyad|expiry|expires|exp', 'expiry'],
+      // Units
+      ['किलोग्राम|किलो|किग्रा|kilo|kilogram|kilograms', 'kg'],
+      ['ग्राम|gm|gram|grams', 'g'],
+      ['मिलीलीटर|मिली', 'ml'],
+      ['लीटर|लिटर|litre|liter|litres|liters|ltr', 'litre'],
+      ['पैकेट|पैकट|packet|packets|pack|packs', 'pkt'],
+      ['डिब्बा|डिब्बे|बॉक्स|dabba|box|boxes', 'box'],
+      ['बोतल|bottle|bottles', 'pcs'],
+      ['पीस|नग|इकाई|टुकड़े|piece|pieces|unit|units|strips|strip|nag', 'pcs'],
+      // Quantity labels
+      ['मात्रा|संख्या|तादाद|गिनती|quantity|qty|count|matra|sankhya|tadad', 'quantity'],
+      // Price / currency labels
+      ['कीमत|दाम|रेट|भाव|मूल्य|keemat|kimat|daam|dam|bhav|mulya|price|rate|mrp|cost|amount', 'price'],
+      ['रुपये|रुपए|रुपया|rupaye|rupaiya|rupee|rupees', 'rupees'],
+    ];
+    for (const [pattern, target] of tokenMap) {
+      work = work.replace(
+        new RegExp(`(^|\\s)(?:${pattern})(?=\\s|$)`, 'gi'),
+        `$1${target}`
+      );
     }
+
+    // Replace common spoken number words when paired with field labels/units/currency/time
+    const numWords = {
+      zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+      eleven: 11, twelve: 12, fifteen: 15, twenty: 20, twentyfive: 25, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+      seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+      ek: 1, एक: 1, दो: 2, teen: 3, तीन: 3, char: 4, चार: 4, paanch: 5, पांच: 5, पाँच: 5,
+      chhah: 6, छह: 6, saat: 7, सात: 7, aath: 8, आठ: 8, nau: 9, नौ: 9, das: 10, दस: 10,
+      gyarah: 11, ग्यारह: 11, barah: 12, बारह: 12, pandrah: 15, पंद्रह: 15, bees: 20, बीस: 20,
+      pachis: 25, पच्चीस: 25, tees: 30, तीस: 30, chalis: 40, चालीस: 40, pachas: 50, पचास: 50, sau: 100, सौ: 100,
+    };
+    const wordKeys = Object.keys(numWords).join('|');
+    work = work.replace(
+      new RegExp(`(^|\\s)(quantity|price|rs|₹)\\s+(${wordKeys})(?=\\s|$)`, 'gi'),
+      (_, pre, lbl, w) => `${pre}${lbl} ${numWords[w.toLowerCase()] ?? w}`
+    );
+    work = work.replace(
+      new RegExp(`(^|\\s)(${wordKeys})\\s+(kg|g|ml|litre|pkt|box|pcs|rupees|days|months|years|quantity|price)(?=\\s|$)`, 'gi'),
+      (_, pre, w, u) => `${pre}${numWords[w.toLowerCase()] ?? w} ${u}`
+    );
+    work = work.replace(/\s+/g, ' ').trim();
 
     const MONTHS = {
       jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
@@ -5687,42 +5756,18 @@
     const refYear = refDate.getFullYear();
     const refIso = formatDateInput(refDate);
 
-    // 1. Price e.g. "60 rupees", "rs 60", "₹45"
-    const priceMatch = work.match(/(?:₹|rs\.?|rupees?)\s*(\d+(?:\.\d{1,2})?)|(\d+(?:\.\d{1,2})?)\s*(?:rupees?|rs\.?|₹)/i);
-    if (priceMatch) {
-      const n = Number(priceMatch[1] || priceMatch[2]);
-      if (Number.isFinite(n) && n > 0 && n < 100000) out.price = n;
-      work = work.replace(priceMatch[0], ' ');
-    }
-
-    // 2. Qty + Unit e.g. "5 kilo", "2.5 kg", "2 packs", "3 pieces"
-    const qtyMatch = work.match(/\b(\d{1,4}(?:\.\d{1,2})?)\s*(kg|kilo|kilograms?|g|gm|grams?|ml|l|ltr|litres?|liters?|packs?|packets?|pkt|pieces?|pcs?|bottles?|units?|boxes?|box|strips?)\b/i);
-    if (qtyMatch) {
-      const q = Number(qtyMatch[1]);
-      if (q > 0) out.qty = q;
-      const u = qtyMatch[2].toLowerCase();
-      if (u.startsWith('k')) out.unit = 'kg';
-      else if (u === 'g' || u === 'gm' || u.startsWith('gram')) out.unit = 'g';
-      else if (u === 'ml') out.unit = 'ml';
-      else if (u === 'l' || u === 'ltr' || u.startsWith('lit')) out.unit = 'L';
-      else if (u.startsWith('p') && (u.includes('pack') || u === 'pkt')) out.unit = 'pkt';
-      else if (u.startsWith('box')) out.unit = 'box';
-      else out.unit = 'pcs';
-      work = work.replace(qtyMatch[0], ' ');
-    }
-
-    // 3. Relative expiry ("tomorrow", "today", "5 days", "6 months", "1 year", "next month")
-    if (/\btomorrow\b/i.test(work)) {
+    // 1. Extract Expiry Date FIRST (so dates like "28 jan 2027" don't collide with qty/price numbers)
+    if (/(?:^|\s)tomorrow(?=\s|$)/i.test(work)) {
       out.expiryDate = formatDateInput(addDays(refDate, 1));
-      work = work.replace(/\btomorrow\b/i, ' ');
-    } else if (/\btoday\b/i.test(work)) {
+      work = work.replace(/(?:^|\s)tomorrow(?=\s|$)/i, ' ');
+    } else if (/(?:^|\s)today(?=\s|$)/i.test(work)) {
       out.expiryDate = refIso;
-      work = work.replace(/\btoday\b/i, ' ');
-    } else if (/\bnext\s+month\b/i.test(work)) {
+      work = work.replace(/(?:^|\s)today(?=\s|$)/i, ' ');
+    } else if (/(?:^|\s)next\s+month(?=\s|$)/i.test(work)) {
       out.expiryDate = addMonthsToIsoDate(refIso, 1);
-      work = work.replace(/\bnext\s+month\b/i, ' ');
+      work = work.replace(/(?:^|\s)next\s+month(?=\s|$)/i, ' ');
     } else {
-      const relDur = work.match(/\b(\d{1,3})\s*(days?|months?|years?)\b/i);
+      const relDur = work.match(/(?:^|\s)(\d{1,3})\s*(days?|months?|years?)(?=\s|$)/i);
       if (relDur) {
         const n = Number(relDur[1]);
         const u = relDur[2].toLowerCase();
@@ -5733,47 +5778,115 @@
       }
     }
 
-    // 4. Explicit numeric or spoken Month Date ("25 December", "December 25 2027", "12/04/2027")
     if (!out.expiryDate) {
-      const numDate = work.match(/\b(\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{4}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
+      const numDate = work.match(/(?:^|\s)(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}|\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}\s+\d{1,2}\s+20\d{2})(?=\s|$)/);
       if (numDate) {
-        out.expiryDate = normalizeOcrDateCandidate(numDate[1]);
-        work = work.replace(numDate[0], ' ');
+        const candidateStr = numDate[1].replace(/\s+/g, '/');
+        const iso = normalizeOcrDateCandidate(candidateStr);
+        if (iso) {
+          out.expiryDate = iso;
+          work = work.replace(numDate[0], ' ');
+        }
+      }
+    }
+    const MONTH_PAT = 'january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec';
+    if (!out.expiryDate) {
+      const dMonY = work.match(new RegExp(`(?:^|\\s)((\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_PAT})(?:\\s+(\\d{2,4}))?)(?=\\s|$)`, 'i'));
+      if (dMonY && MONTHS[dMonY[3].toLowerCase()]) {
+        const mo = MONTHS[dMonY[3].toLowerCase()];
+        const day = Number(dMonY[2]);
+        let yr = dMonY[4] ? (dMonY[4].length === 2 ? 2000 + Number(dMonY[4]) : Number(dMonY[4])) : refYear;
+        let candidate = makeIsoDate(yr, mo, day);
+        if (candidate && !dMonY[4] && candidate < refIso) {
+          candidate = makeIsoDate(yr + 1, mo, day);
+        }
+        if (candidate) {
+          out.expiryDate = candidate;
+          work = work.replace(dMonY[1], ' ');
+        }
       }
     }
     if (!out.expiryDate) {
-      const dMonY = work.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]{3,9})(?:\s+(\d{2,4}))?\b/i);
-      if (dMonY && MONTHS[dMonY[2].toLowerCase()]) {
-        const mo = MONTHS[dMonY[2].toLowerCase()];
-        const day = Number(dMonY[1]);
-        let yr = dMonY[3] ? (dMonY[3].length === 2 ? 2000 + Number(dMonY[3]) : Number(dMonY[3])) : refYear;
+      const monDY = work.match(new RegExp(`(?:^|\\s)((${MONTH_PAT})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{2,4}))?)(?=\\s|$)`, 'i'));
+      if (monDY && MONTHS[monDY[2].toLowerCase()]) {
+        const mo = MONTHS[monDY[2].toLowerCase()];
+        const day = Number(monDY[3]);
+        let yr = monDY[4] ? (monDY[4].length === 2 ? 2000 + Number(monDY[4]) : Number(monDY[4])) : refYear;
         let candidate = makeIsoDate(yr, mo, day);
-        if (candidate && !dMonY[3] && candidate < refIso) {
+        if (candidate && !monDY[4] && candidate < refIso) {
           candidate = makeIsoDate(yr + 1, mo, day);
         }
-        out.expiryDate = candidate;
-        work = work.replace(dMonY[0], ' ');
+        if (candidate) {
+          out.expiryDate = candidate;
+          work = work.replace(monDY[1], ' ');
+        }
       }
     }
     if (!out.expiryDate) {
-      const monDY = work.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{2,4}))?\b/i);
-      if (monDY && MONTHS[monDY[1].toLowerCase()]) {
-        const mo = MONTHS[monDY[1].toLowerCase()];
-        const day = Number(monDY[2]);
-        let yr = monDY[3] ? (monDY[3].length === 2 ? 2000 + Number(monDY[3]) : Number(monDY[3])) : refYear;
-        let candidate = makeIsoDate(yr, mo, day);
-        if (candidate && !monDY[3] && candidate < refIso) {
-          candidate = makeIsoDate(yr + 1, mo, day);
+      const monY = work.match(new RegExp(`(?:^|\\s)((${MONTH_PAT})\\s+(20\\d{2}))(?=\\s|$)`, 'i'));
+      if (monY && MONTHS[monY[2].toLowerCase()]) {
+        const mo = MONTHS[monY[2].toLowerCase()];
+        const yr = Number(monY[3]);
+        const endDay = new Date(yr, mo, 0).getDate();
+        const candidate = makeIsoDate(yr, mo, endDay);
+        if (candidate) {
+          out.expiryDate = candidate;
+          work = work.replace(monY[1], ' ');
         }
-        out.expiryDate = candidate;
-        work = work.replace(monDY[0], ' ');
       }
     }
 
-    out.name = work
-      .replace(/\b(?:expiry|expires?|exp|date|on|ko|hai|pack)\b/gi, ' ')
+    const mapUnitToken = (rawUnit) => {
+      const u = String(rawUnit || '').toLowerCase();
+      if (!u) return '';
+      if (u === 'kg') return 'kg';
+      if (u === 'g') return 'g';
+      if (u === 'ml') return 'ml';
+      if (u === 'l' || u === 'litre') return 'L';
+      if (u === 'pkt') return 'pkt';
+      if (u === 'box') return 'box';
+      return 'pcs';
+    };
+
+    // 2. Extract Quantity ("quantity 27", "quantity 5 kg", "27 quantity", OR "5 kg" / "3 pkt")
+    const labeledQty =
+      work.match(/(?:^|\s)quantity\s+(\d{1,4}(?:\.\d{1,2})?)(?:\s+(kg|g|ml|l|litre|pkt|box|pcs))?(?=\s|$)/i) ||
+      work.match(/(?:^|\s)(\d{1,4}(?:\.\d{1,2})?)\s+(kg|g|ml|l|litre|pkt|box|pcs)?\s*quantity(?=\s|$)/i);
+    if (labeledQty) {
+      const q = Number(labeledQty[1]);
+      if (q > 0) out.qty = q;
+      if (labeledQty[2]) out.unit = mapUnitToken(labeledQty[2]);
+      work = work.replace(labeledQty[0], ' ');
+    } else {
+      const unitQty = work.match(/(?:^|\s)(\d{1,4}(?:\.\d{1,2})?)\s*(kg|g|ml|l|litre|pkt|box|pcs)(?=\s|$)/i);
+      if (unitQty) {
+        const q = Number(unitQty[1]);
+        if (q > 0) out.qty = q;
+        out.unit = mapUnitToken(unitQty[2]);
+        work = work.replace(unitQty[0], ' ');
+      }
+    }
+
+    // 3. Extract Price ("price 12", "12 price", "₹ 45", "rs 60", "60 rupees", "60 ka")
+    const labeledPrice =
+      work.match(/(?:^|\s)(?:price|₹|rs\.?|inr)\s+(\d{1,6}(?:\.\d{1,2})?)(?:\s+(?:rupees|rs\.?|₹|ka|का))?(?=\s|$)/i) ||
+      work.match(/(?:^|\s)(\d{1,6}(?:\.\d{1,2})?)\s+(?:price|rupees|rs\.?|₹|ka|का)(?=\s|$)/i);
+    if (labeledPrice) {
+      const p = Number(labeledPrice[1]);
+      if (Number.isFinite(p) && p > 0 && p < 1000000) out.price = p;
+      work = work.replace(labeledPrice[0], ' ');
+    }
+
+    // 4. Clean remaining label/filler words so only clean Product Name remains
+    work = work
+      .replace(/(?:^|\s)(?:expiry|date|price|quantity|rupees|rs\.?|₹|valid\s+till|best\s+before|on|of|ko|hai|को|है|पर)(?=\s|$)/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+
+    if (/^[a-z]/.test(work)) {
+      work = work.charAt(0).toUpperCase() + work.slice(1);
+    }
+    out.name = work;
     return out;
   }
 
@@ -6370,16 +6483,16 @@
           ['4. 📅 एक्सपायरी कैलेंडर और महीने की बचत', 'ऊपर दिए कैलेंडर में किसी भी तारीख पर टैप करके देखें कि उस दिन क्या एक्सपायर होने वाला है, और Savings & Calendar में हर महीने की बचत (₹) देखें।'],
           ['5. 🏷️ दुकान के लिए डिस्काउंट ऑफ़र (WhatsApp)', 'दुकान खाते में Clearance Deals से कम बचे दिनों वाले सामान पर छूट % चुनकर ग्राहकों को भेजने लायक WhatsApp ऑफ़र मैसेज तैयार करें। नियम बदलने के लिए Edit Rules दबाएं।'],
           ['6. ✅ बिक गया / हो गया, रिमाइंडर और रिपोर्ट', 'सामान बिकने या इस्तेमाल होने पर Mark Sold / Finished दबाएं (कन्फर्मेशन के साथ ताकि गलती से न हटे)। रोज़ाना एक्सपायरी अलर्ट पाएं और ज़रूरत पड़ने पर Export / Share से Excel रिपोर्ट निकालें।'],
-          ['7. 🔒 प्राइवेसी, सुरक्षा और आपका डेटा कंट्रोल', 'आपका PIN एन्क्रिप्टेड (SHA-256) रहता है और एडमिन पैनल में भी आपका पूरा मोबाइल नंबर छिपा (••••XXXX) रहता है। आपका डेटा किसी तीसरे पक्ष को नहीं बेचा जाता। आप कभी भी Excel रिपोर्ट डाउनलोड कर सकते हैं या ☰ Menu → Account Settings → Delete Account से अपना सारा डेटा हमेशा के लिए डिलीट कर सकते हैं।'],
+          ['7. 🔒 आपकी प्राइवेसी और डेटा कंट्रोल', 'आपका PIN और खाता जानकारी सुरक्षित और एन्क्रिप्टेड रहती है। आपका मोबाइल नंबर किसी बाहरी व्यक्ति को पूरा नहीं दिखता और न ही किसी कंपनी को बेचा जाता है। आप कभी भी Excel रिपोर्ट डाउनलोड कर सकते हैं या ☰ Menu → Account Settings → Delete Account से अपना खाता और सारा डेटा हमेशा के लिए हटा सकते हैं।'],
         ]
       : [
           ['1. 🏠 Home & 🏪 Shop Accounts', 'Use separate accounts for your home kitchen/medicines and your shop stock. Switch or add accounts anytime from the ☰ Menu — your list stays saved safely on your account.'],
-          ['2. ➕ Add Items Quickly (Voice, Camera, or Manual)', 'Tap Add Item (or use the mic 🎤 to speak name, quantity & expiry date), or tap Scan QR / Barcode to scan with your camera or upload a QR/barcode photo.'],
+          ['2. ➕ Add Items Quickly (Voice, Camera, or Manual)', 'Tap Add Item (or use the mic 🎤 to speak name, expiry date, quantity & price), or tap Scan QR / Barcode to scan with your camera or upload a QR/barcode photo.'],
           ['3. 🏷️ QR Stickers & Quick Edit', 'Make your own QR stickers from ☰ Menu → Create QR Sticker for jars, loose items, or shop shelves and save them straight to your list. Scanning that same QR later opens your saved entry so you can edit it easily.'],
           ['4. 📅 Expiry Calendar & Monthly Savings', 'Tap any date at the top or open Savings & Calendar to see what expires on each day and how much money (₹) you saved every month.'],
           ['5. 🏷️ Discount Offers & WhatsApp Share', 'Shop accounts can pick items nearing expiry in Clearance Deals and send a ready-made discount offer message on WhatsApp. Adjust when items appear under Edit Rules.'],
           ['6. ✅ Mark Sold / Finished, Alerts & Reports', 'Tap Mark Sold (or Mark Finished) when an item is sold or used — a quick confirmation prevents mistakes. Turn on reminders for daily alerts and use Export / Share whenever you want an Excel report.'],
-          ['7. 🔒 Privacy, Security & Data Control', 'Your account PIN is SHA-256 hashed (never stored in plain text) and phone numbers are masked (••••XXXX) on admin screens. Your inventory and number are used only for your expiry tracking & alerts—never sold or shared with third-party marketers. You can export your data or permanently delete your account anytime in ☰ Menu → Account Settings → Delete Account.'],
+          ['7. 🔒 Your Privacy & Data Control', 'Your account PIN and details are kept private and encrypted. Your phone number is never shown in full on admin screens or sold to any third party. You can download an Excel backup or permanently delete your account anytime in ☰ Menu → Account Settings → Delete Account.'],
         ];
     const privacyLabel = hi ? '📜 पूरी Privacy Policy पढ़ें' : '📜 Read Full Privacy Policy & Data Safety';
     body.innerHTML =

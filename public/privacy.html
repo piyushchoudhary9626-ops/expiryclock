@@ -147,27 +147,27 @@
     <section class="card">
       <h2>2. Security &amp; Privacy Safeguards</h2>
       <ul>
-        <li><strong>Hashed PINs:</strong> Your login PIN is hashed using industry-standard <strong>SHA-256</strong> before cloud verification and local persistence—never stored in plain text.</li>
-        <li><strong>Encrypted Transit:</strong> All communication with our cloud database and reminder service occurs over HTTPS/TLS.</li>
-        <li><strong>Minimal Admin Visibility:</strong> Administrative overview dashboards only display aggregate counts and masked identifiers (<code>••••XXXX</code>)—never full user mobile numbers or private item lists.</li>
+        <li><strong>Protected Login PIN:</strong> Your account PIN is encrypted before saving so nobody can read your password.</li>
+        <li><strong>Safe Connection:</strong> All data synced with our cloud backup and reminder service travels over secure, encrypted connections.</li>
+        <li><strong>Private Contact Details:</strong> Owner overview screens only display total counts and hidden partial numbers—never full phone numbers or personal product lists.</li>
       </ul>
     </section>
 
     <section class="card">
       <h2>3. Device Permissions</h2>
       <ul>
-        <li><strong>Camera:</strong> Used solely when you tap <em>Scan QR / Barcode</em> to read product barcodes or ShelfGuard QR stickers. Images are processed in real time and never uploaded for facial recognition or profiling.</li>
-        <li><strong>Microphone (Voice Add):</strong> Used strictly when you tap the mic button to speak an item name or expiry date using your device/browser speech service.</li>
+        <li><strong>Camera:</strong> Used only when you tap <em>Scan QR / Barcode</em> to scan product barcodes or ShelfGuard QR stickers.</li>
+        <li><strong>Microphone (Voice Add):</strong> Used only when you tap the mic button to speak an item name, quantity, price, or expiry date.</li>
         <li><strong>Notifications:</strong> Used to deliver local or daily expiry reminders at the alert time you choose.</li>
       </ul>
     </section>
 
     <section class="card">
-      <h2>4. Third-Party Services</h2>
+      <h2>4. Services Used Only to Run Your Reminders</h2>
       <ul>
-        <li><strong>Cloud Sync &amp; Storage (Supabase):</strong> Securely hosts your synchronized account and item ledger when online.</li>
-        <li><strong>WhatsApp Cloud API (Meta):</strong> Receives only your destination number and expiry summary when you trigger a test message or when daily expiry alerts are enabled and due.</li>
-        <li><strong>Open Food Facts:</strong> Barcode numbers (without any personal identity) may be queried online to auto-fill packaged product names.</li>
+        <li><strong>Cloud Backup &amp; Sync:</strong> Keeps your inventory and account safely synced if you log in on another phone.</li>
+        <li><strong>WhatsApp Alert Delivery:</strong> Used strictly to send the expiry reminders you choose to enable.</li>
+        <li><strong>Product Barcode Lookup:</strong> Looks up packaged product names from public product directories when you scan a barcode.</li>
       </ul>
     </section>
 

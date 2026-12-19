@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=65" />
+  <link rel="stylesheet" href="./styles.css?v=66" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -423,7 +423,7 @@
         </div>
         <div class="help-step">
           <strong>2. ➕ Add Items Quickly (Voice, Camera, or Manual)</strong>
-          <p>Tap <strong>Add Item</strong> (or use the mic 🎤 to speak name, quantity &amp; expiry date), or tap <strong>Scan QR / Barcode</strong> to scan with your camera or upload a QR/barcode photo.</p>
+          <p>Tap <strong>Add Item</strong> (or use the mic 🎤 to speak name, expiry date, quantity &amp; price), or tap <strong>Scan QR / Barcode</strong> to scan with your camera or upload a QR/barcode photo.</p>
         </div>
         <div class="help-step">
           <strong>3. 🏷️ QR Stickers &amp; Quick Edit</strong>
@@ -442,8 +442,8 @@
           <p>Tap <strong>Mark Sold</strong> (or <strong>Mark Finished</strong>) when an item is sold or used — a quick confirmation prevents mistakes. Turn on reminders for daily alerts and use <strong>Export / Share</strong> whenever you want an Excel report.</p>
         </div>
         <div class="help-step">
-          <strong>7. 🔒 Privacy, Security &amp; Data Control</strong>
-          <p>Your PIN is SHA-256 hashed, phone numbers are masked (••••XXXX) on admin screens, and you can export or permanently delete your account anytime in <strong>☰ Menu → Account Settings → Delete Account</strong>.</p>
+          <strong>7. 🔒 Your Privacy &amp; Data Control</strong>
+          <p>Your PIN and account details are kept private and encrypted. Your phone number is never shown in full on admin screens or sold to advertisers, and you can export or permanently delete your account anytime in <strong>☰ Menu → Account Settings → Delete Account</strong>.</p>
         </div>
         <div class="help-step" style="text-align:center;">
           <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">📜 Read Full Privacy Policy &amp; Data Safety</a>
@@ -501,7 +501,7 @@
 
         <div class="form-group full voice-fill-bar">
           <button type="button" class="btn btn-sm btn-outline" id="btnVoiceFillItem">🎤 Speak Item &amp; Expiry</button>
-          <small class="muted-note" id="voiceFillStatus" style="margin:0;">e.g. "Amul Milk 25 December 60 rupees"</small>
+          <small class="muted-note" id="voiceFillStatus" style="margin:0;">e.g. "Oil 28 Jan 2027 quantity 27 price 12"</small>
         </div>
 
         <div class="form-group full">
@@ -1242,8 +1242,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=65" defer></script>
-  <script src="./cloud.js?v=65" defer></script>
-  <script src="./app.js?v=65" defer></script>
+  <script src="./config.js?v=66" defer></script>
+  <script src="./cloud.js?v=66" defer></script>
+  <script src="./app.js?v=66" defer></script>
 </body>
 </html>
