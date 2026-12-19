@@ -7,7 +7,7 @@ window.SHELFGUARD_CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_tDv3B_-UXGL028YFOZZWGg_u8IHsylY',
   // Optional: URL of your hosted server.js (e.g. https://shelfguard-api.onrender.com)
   // for 24/7 background WhatsApp Cloud API alerts and OTPs.
-  BACKEND_URL: '',
+  BACKEND_URL: 'https://shelfguard-backend-2ue4.onrender.com',
   // Optional: Paste your Google Play Store listing URL after publishing (e.g. https://play.google.com/store/apps/details?id=in.shelfguard.app)
   PLAY_STORE_URL: '',
   // Monetization & Ads Configuration (public keys only — never put secret keys here)
