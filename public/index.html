@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=67" />
+  <link rel="stylesheet" href="./styles.css?v=68" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -193,7 +193,7 @@
       </div>
 
       <div class="topbar-actions">
-        <button type="button" class="icon-btn" id="btnLangToggle" title="Switch Language (English / हिंदी)">🌐 <span id="langToggleLabel">EN</span></button>
+        <button type="button" class="icon-btn" id="btnLangToggle" title="Choose App Language">🌐 <span id="langToggleLabel">EN</span></button>
         <button type="button" class="icon-btn" id="btnThemeToggle" title="Toggle Dark Mode">🌙</button>
         <button type="button" class="icon-btn" id="btnHelp" title="How ShelfGuard Works">❓ <span class="desktop-only-inline">Help</span></button>
         <button type="button" class="icon-btn" id="btnBell" title="Auto-Notification Center">
@@ -447,6 +447,31 @@
         </div>
         <div class="help-step" style="text-align:center;">
           <a href="./privacy.html" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">📜 Read Full Privacy Policy &amp; Data Safety</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Language Selector Modal -->
+  <div class="modal hidden" id="languageModal" role="dialog" aria-modal="true" aria-labelledby="languageModalTitle">
+    <div class="modal-card modal-card-narrow">
+      <div class="modal-header">
+        <h2 id="languageModalTitle">🌐 Choose App Language</h2>
+        <button type="button" class="close-btn" data-close="languageModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-note" id="languageModalSubtitle" style="margin:0 0 12px;">Select your preferred language for ShelfGuard menus and voice alerts:</p>
+        <div class="type-picker" id="languageOptionsGrid">
+          <button type="button" class="type-card active" data-lang-choice="en"><strong>English</strong><small>Default (EN)</small></button>
+          <button type="button" class="type-card" data-lang-choice="hi"><strong>हिंदी</strong><small>Hindi</small></button>
+          <button type="button" class="type-card" data-lang-choice="te"><strong>తెలుగు</strong><small>Telugu</small></button>
+          <button type="button" class="type-card" data-lang-choice="ta"><strong>தமிழ்</strong><small>Tamil</small></button>
+          <button type="button" class="type-card" data-lang-choice="mr"><strong>मराठी</strong><small>Marathi</small></button>
+          <button type="button" class="type-card" data-lang-choice="gu"><strong>ગુજરાતી</strong><small>Gujarati</small></button>
+          <button type="button" class="type-card" data-lang-choice="bn"><strong>বাংলা</strong><small>Bengali</small></button>
+          <button type="button" class="type-card" data-lang-choice="kn"><strong>ಕನ್ನಡ</strong><small>Kannada</small></button>
+          <button type="button" class="type-card" data-lang-choice="ml"><strong>മലയാളം</strong><small>Malayalam</small></button>
+          <button type="button" class="type-card" data-lang-choice="pa"><strong>ਪੰਜਾਬੀ</strong><small>Punjabi</small></button>
         </div>
       </div>
     </div>
@@ -1242,8 +1267,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=67" defer></script>
-  <script src="./cloud.js?v=67" defer></script>
-  <script src="./app.js?v=67" defer></script>
+  <script src="./config.js?v=68" defer></script>
+  <script src="./cloud.js?v=68" defer></script>
+  <script src="./app.js?v=68" defer></script>
 </body>
 </html>

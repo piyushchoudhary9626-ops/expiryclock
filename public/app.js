@@ -56,8 +56,21 @@
   let pendingImportedItems = [];
   let selectedAppRating = 5;
   let returnUserIdBeforeSwitch = null;
+  const LANG_META = {
+    en: { short: 'EN', label: 'English', native: 'English', locale: 'en-IN' },
+    hi: { short: 'हिं', label: 'Hindi', native: 'हिंदी', locale: 'hi-IN' },
+    te: { short: 'తె', label: 'Telugu', native: 'తెలుగు', locale: 'te-IN' },
+    ta: { short: 'த', label: 'Tamil', native: 'தமிழ்', locale: 'ta-IN' },
+    mr: { short: 'म', label: 'Marathi', native: 'मराठी', locale: 'mr-IN' },
+    gu: { short: 'ગુ', label: 'Gujarati', native: 'ગુજરાતી', locale: 'gu-IN' },
+    bn: { short: 'বা', label: 'Bengali', native: 'বাংলা', locale: 'bn-IN' },
+    kn: { short: 'ಕ', label: 'Kannada', native: 'ಕನ್ನಡ', locale: 'kn-IN' },
+    ml: { short: 'മ', label: 'Malayalam', native: 'മലയാളം', locale: 'ml-IN' },
+    pa: { short: 'ਪੰ', label: 'Punjabi', native: 'ਪੰਜਾਬੀ', locale: 'pa-IN' },
+  };
   let currentTheme = localStorage.getItem('shelfguard_theme_v1') === 'dark' ? 'dark' : 'light';
-  let currentLang = localStorage.getItem('shelfguard_lang_v1') === 'hi' ? 'hi' : 'en';
+  const savedLangPref = localStorage.getItem('shelfguard_lang_v1') || 'en';
+  let currentLang = LANG_META[savedLangPref] ? savedLangPref : 'en';
   let selectedCalendarDate = '';
   let clearanceDiscountPct = 20;
   let clearanceSelectedIds = new Set();
@@ -546,9 +559,8 @@
     $('activeWaPill').textContent = `💬 WhatsApp Alerts: ${formatDisplayWhatsapp(acct.whatsappNumber)}`;
 
     if ($('searchInput')) {
-      $('searchInput').placeholder = currentLang === 'hi'
-        ? (shop ? 'आइटम का नाम, बारकोड, कैटेगरी या बैच खोजें...' : 'आइटम का नाम, बारकोड या कैटेगरी खोजें...')
-        : (shop ? 'Search by item name, barcode, category, or batch...' : 'Search by item name, barcode, or category...');
+      const ui = I18N_UI[currentLang] || I18N_UI.en;
+      $('searchInput').placeholder = shop ? (ui.search_ph || I18N_UI.en.search_ph) : (ui.search_ph_home || ui.search_ph || I18N_UI.en.search_ph_home);
     }
     if ($('stickerModalSubtitle')) {
       $('stickerModalSubtitle').textContent = currentLang === 'hi'
@@ -753,26 +765,19 @@
       });
     }
 
-    const SECTION_TITLES = currentLang === 'hi'
-      ? {
-          all: 'सभी सक्रिय आइटम',
-          soon: 'जल्द एक्सपायर होने वाले',
-          expired: 'एक्सपायर हो चुके',
-          safe: 'ताज़ा / सुरक्षित आइटम',
-          history: 'इतिहास (पूरे हुए)',
-        }
-      : {
-          all: 'All Active Items',
-          soon: 'Expiring Soon',
-          expired: 'Expired Items',
-          safe: 'Fresh / Safe Items',
-          history: 'Completed History',
-        };
+    const ui = I18N_UI[currentLang] || I18N_UI.en;
+    const SECTION_TITLES = {
+      all: ui.sec_all || 'All Active Items',
+      soon: ui.sec_soon || 'Expiring Soon',
+      expired: ui.sec_expired || 'Expired Items',
+      safe: ui.sec_safe || 'Fresh / Safe Items',
+      history: ui.sec_history || 'Completed History',
+    };
     const baseTitle = SECTION_TITLES[activeFilter] || 'Items';
     $('listSectionTitle').textContent = selectedCalendarDate
       ? `${baseTitle} (${formatReadableDate(selectedCalendarDate)})`
       : baseTitle;
-    $('listCountPill').textContent = `${rows.length} ${currentLang === 'hi' ? 'आइटम' : `item${rows.length === 1 ? '' : 's'}`}`;
+    $('listCountPill').textContent = `${rows.length} ${ui.items_word || (rows.length === 1 ? 'item' : 'items')}`;
 
     const isCompact = viewMode === 'compact';
     container.classList.toggle('is-compact', isCompact);
@@ -834,15 +839,12 @@
       st.key === 'expired' ? 'pill-expired' : st.key === 'soon' ? 'pill-soon' : 'pill-safe';
     const acct = getActiveAccount();
     const canOfferDiscount = shop && isItemDiscountEligible(item, st, acct);
-    const finishLabel = currentLang === 'hi'
-      ? (shop ? 'बिक गया' : 'इस्तेमाल हुआ')
-      : (shop ? 'Mark Sold' : 'Mark Finished');
-    const waLabel = currentLang === 'hi'
-      ? (canOfferDiscount ? '🏷️ ऑफ़र' : 'शेयर')
-      : (canOfferDiscount ? '🏷️ Offer' : 'Share');
-    const editLabel = currentLang === 'hi' ? 'बदलें' : 'Edit';
-    const stickerLabel = currentLang === 'hi' ? 'स्टिकर' : 'Sticker';
-    const deleteLabel = currentLang === 'hi' ? 'हटाएं' : 'Delete';
+    const ui = I18N_UI[currentLang] || I18N_UI.en;
+    const finishLabel = shop ? (ui.act_sold || 'Mark Sold') : (ui.act_finished || 'Mark Finished');
+    const waLabel = canOfferDiscount ? (ui.act_offer || '🏷️ Offer') : (ui.act_share || 'Share');
+    const editLabel = ui.act_edit || 'Edit';
+    const stickerLabel = ui.act_sticker || 'Sticker';
+    const deleteLabel = ui.act_delete || 'Delete';
     const catIcon = CATEGORY_ICONS[item.category] || '📦';
     const barColor = st.key === 'expired' ? 'var(--danger)' : st.key === 'soon' ? 'var(--warn)' : 'var(--ok)';
     const barPct = st.left <= 0 ? 100 : Math.max(10, Math.min(100, Math.round((st.left / 30) * 100)));
@@ -5449,16 +5451,25 @@
       }
     });
 
-    // Theme & Hindi Language Toggles
+    // Theme & App Language Selector
     $('btnThemeToggle').addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark'));
     $('btnDrawerTheme').addEventListener('click', () => {
       closeDrawer();
       applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
     });
-    $('btnLangToggle').addEventListener('click', () => applyLanguage(currentLang === 'hi' ? 'en' : 'hi'));
+    $('btnLangToggle').addEventListener('click', () => openModal('languageModal'));
     $('btnDrawerLang').addEventListener('click', () => {
       closeDrawer();
-      applyLanguage(currentLang === 'hi' ? 'en' : 'hi');
+      openModal('languageModal');
+    });
+    document.querySelectorAll('#languageOptionsGrid [data-lang-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = btn.dataset.langChoice || 'en';
+        applyLanguage(chosen);
+        closeModal('languageModal');
+        const meta = LANG_META[chosen] || LANG_META.en;
+        showToast(`Language: ${meta.native} (${meta.label})`);
+      });
     });
 
     // Weekly Calendar & Analytics
@@ -5550,7 +5561,7 @@
     });
   }
 
-  // ---------- Dark Mode, Language Switch (EN/HI), Voice, Clearance & Analytics ----------
+  // ---------- Dark Mode, 10-Language UI, Smart Multilingual Voice, Clearance & Analytics ----------
   const I18N_UI = {
     en: {
       drawer_items: 'All Items',
@@ -5582,12 +5593,26 @@
       tab_safe: 'Safe',
       tab_history: 'History',
       search_ph: 'Search by item name, barcode, category, or batch...',
+      search_ph_home: 'Search by item name, barcode, or category...',
       mnav_items: 'Items',
       mnav_soon: 'Expiring',
       mnav_stickers: 'Stickers',
       mnav_settings: 'Settings',
       tab_signup: 'Create Account',
       tab_login: 'Log In',
+      sec_all: 'All Active Items',
+      sec_soon: 'Expiring Soon',
+      sec_expired: 'Expired Items',
+      sec_safe: 'Fresh / Safe Items',
+      sec_history: 'Completed History',
+      items_word: 'items',
+      act_sold: 'Mark Sold',
+      act_finished: 'Mark Finished',
+      act_offer: '🏷️ Offer',
+      act_share: 'Share',
+      act_edit: 'Edit',
+      act_sticker: 'Sticker',
+      act_delete: 'Delete',
     },
     hi: {
       drawer_items: 'सभी आइटम',
@@ -5619,12 +5644,434 @@
       tab_safe: 'सुरक्षित',
       tab_history: 'हिस्ट्री',
       search_ph: 'आइटम का नाम, बारकोड, कैटेगरी या बैच खोजें...',
+      search_ph_home: 'आइटम का नाम, बारकोड या कैटेगरी खोजें...',
       mnav_items: 'आइटम',
       mnav_soon: 'एक्सपायरिंग',
       mnav_stickers: 'स्टिकर',
       mnav_settings: 'सेटिंग्स',
       tab_signup: 'नया अकाउंट',
       tab_login: 'लॉग इन',
+      sec_all: 'सभी सक्रिय आइटम',
+      sec_soon: 'जल्द एक्सपायर होने वाले',
+      sec_expired: 'एक्सपायर हो चुके',
+      sec_safe: 'ताज़ा / सुरक्षित आइटम',
+      sec_history: 'इतिहास (पूरे हुए)',
+      items_word: 'आइटम',
+      act_sold: 'बिक गया',
+      act_finished: 'इस्तेमाल हुआ',
+      act_offer: '🏷️ ऑफ़र',
+      act_share: 'शेयर',
+      act_edit: 'बदलें',
+      act_sticker: 'स्टिकर',
+      act_delete: 'हटाएं',
+    },
+    te: {
+      drawer_items: 'అన్ని వస్తువులు',
+      drawer_clearance: 'డిస్కౌంట్ ఆఫర్లు (షేర్)',
+      drawer_discount_rules: 'డిస్కౌంట్ నియమాలు',
+      drawer_analytics: 'పొదుపు & క్యాలెండర్',
+      drawer_sticker: 'QR స్టిక్కర్ తయారీ',
+      drawer_import: 'ఎక్సెల్ / CSV దిగుమతి',
+      drawer_export: 'ఎక్సెల్ రిపోర్ట్ / షేర్',
+      drawer_switch: 'ఖాతా మార్చండి',
+      drawer_pro: 'యాడ్స్ తీసివేయండి (Pro)',
+      drawer_settings: 'ఖాతా సెట్టింగ్స్',
+      drawer_rate: 'యాప్ రేటింగ్',
+      drawer_share: 'యాప్ షేర్ చేయండి',
+      drawer_help: 'ఎలా వాడాలి',
+      stat_soon: 'త్వరలో గడువు ముగిసేవి',
+      stat_expired: 'గడువు ముగిసినవి',
+      stat_safe: 'తాజా / సురక్షితం',
+      stat_saved: 'వాడినవి / పొదుపు',
+      btn_scan: '📷 QR / బార్‌కోడ్ స్కాన్',
+      btn_add: '➕ వస్తువు జోడించు',
+      btn_export: '📊 ఎక్సెల్ / షేర్',
+      btn_clearance: '🏷️ క్లియరెన్స్ ఆఫర్లు',
+      btn_analytics: '📅 పొదుపు & క్యాలెండర్',
+      btn_voice_item: '🎤 మాట్లాడి వివరాలు నమోదు చేయండి',
+      tab_all: 'అన్నీ',
+      tab_soon: 'త్వరలో ముగిసేవి',
+      tab_expired: 'గడువు ముగిసినవి',
+      tab_safe: 'సురక్షితం',
+      tab_history: 'చరిత్ర',
+      search_ph: 'వస్తువు పేరు, బార్‌కోడ్, వర్గం లేదా బ్యాచ్ వెతకండి...',
+      search_ph_home: 'వస్తువు పేరు, బార్‌కోడ్ లేదా వర్గం వెతకండి...',
+      mnav_items: 'వస్తువులు',
+      mnav_soon: 'త్వరలో',
+      mnav_stickers: 'స్టిక్కర్లు',
+      mnav_settings: 'సెట్టింగ్స్',
+      tab_signup: 'కొత్త ఖాతా',
+      tab_login: 'లాగిన్',
+      sec_all: 'అన్ని వస్తువులు',
+      sec_soon: 'త్వరలో గడువు ముగిసేవి',
+      sec_expired: 'గడువు ముగిసినవి',
+      sec_safe: 'తాజా / సురక్షితమైనవి',
+      sec_history: 'పూర్తయిన చరిత్ర',
+      items_word: 'వస్తువులు',
+      act_sold: 'అమ్మడమైంది',
+      act_finished: 'వాడేశాము',
+      act_offer: '🏷️ ఆఫర్',
+      act_share: 'షేర్',
+      act_edit: 'మార్చు',
+      act_sticker: 'స్టిక్కర్',
+      act_delete: 'తొలగించు',
+    },
+    ta: {
+      drawer_items: 'அனைத்து பொருட்கள்',
+      drawer_clearance: 'தள்ளுபடி சலுகைகள்',
+      drawer_discount_rules: 'தள்ளுபடி விதிகள்',
+      drawer_analytics: 'சேமிப்பு & நாட்காட்டி',
+      drawer_sticker: 'QR ஸ்டிக்கர் உருவாக்கு',
+      drawer_import: 'எக்சెల్ / CSV இறக்குమதி',
+      drawer_export: 'எக்சెల్ அறிக்கை / பகிர்',
+      drawer_switch: 'கணக்கை மாற்று',
+      drawer_pro: 'விளம்பரமின்றி (Pro)',
+      drawer_settings: 'கணக்கு அமைப்புகள்',
+      drawer_rate: 'மதிப்பிடு',
+      drawer_share: 'செயலி பகிர்',
+      drawer_help: 'உதவி',
+      stat_soon: 'விரைவில் காலாவதி',
+      stat_expired: 'காலாவதியானவை',
+      stat_safe: 'புதியது / பாதுகாப்பானது',
+      stat_saved: 'பயன்படுத்தியது / சேமிப்பு',
+      btn_scan: '📷 QR / பார்கோடு ஸ்கேன்',
+      btn_add: '➕ பொருள் சேர்',
+      btn_export: '📊 எக்சెల్ பகிர்',
+      btn_clearance: '🏷️ தள்ளுபடி சலுகை',
+      btn_analytics: '📅 சேமிப்பு & நாட்காட்டி',
+      btn_voice_item: '🎤 பேசி பொருள் சேர்க்கவும்',
+      tab_all: 'அனைத்தும்',
+      tab_soon: 'விரைவில்',
+      tab_expired: 'காலாவதி',
+      tab_safe: 'பாதுகாப்பு',
+      tab_history: 'வரலாறு',
+      search_ph: 'பொருள் பெயர், பார்கோடு, வகை அல்லது பேட்ச் தேடு...',
+      search_ph_home: 'பொருள் பெயர், பார்கோடு அல்லது வகை தேடு...',
+      mnav_items: 'பொருட்கள்',
+      mnav_soon: 'விரைவில்',
+      mnav_stickers: 'ஸ்டிக்கர்',
+      mnav_settings: 'அமைப்புகள்',
+      tab_signup: 'புதிய கணக்கு',
+      tab_login: 'உள்நுழை',
+      sec_all: 'அனைத்து பொருட்கள்',
+      sec_soon: 'விரைவில் காலாவதியாகும்',
+      sec_expired: 'காலாவதியான பொருட்கள்',
+      sec_safe: 'பாதுகாப்பான பொருட்கள்',
+      sec_history: 'முடிந்த வரலாறு',
+      items_word: 'பொருட்கள்',
+      act_sold: 'விற்றது',
+      act_finished: 'முடிந்தது',
+      act_offer: '🏷️ சலுகை',
+      act_share: 'பகிர்',
+      act_edit: 'திருத்து',
+      act_sticker: 'ஸ்டிக்கர்',
+      act_delete: 'நீக்கு',
+    },
+    mr: {
+      drawer_items: 'सर्व वस्तू',
+      drawer_clearance: 'सवलत ऑफर्स (शेअर)',
+      drawer_discount_rules: 'सवलत नियम',
+      drawer_analytics: 'बचत आणि कॅलेंडर',
+      drawer_sticker: 'QR स्टिकर बनवा',
+      drawer_import: 'एक्सेल / CSV इम्पोर्ट',
+      drawer_export: 'एक्सेल रिपोर्ट / शेअर',
+      drawer_switch: 'खाते बदला',
+      drawer_pro: 'जाहिराती काढा (Pro)',
+      drawer_settings: 'खाते सेटिंग्ज',
+      drawer_rate: 'अ‍ॅप रेट करा',
+      drawer_share: 'अ‍ॅप शेअर करा',
+      drawer_help: 'मदत / कसे वापरावे',
+      stat_soon: 'लवकरच एक्सपायर',
+      stat_expired: 'एक्सपायर झालेले',
+      stat_safe: 'ताजे / सुरक्षित',
+      stat_saved: 'वापरलेले / बचत',
+      btn_scan: '📷 QR / बारकोड स्कॅन',
+      btn_add: '➕ वस्तू जोडा',
+      btn_export: '📊 एक्सेल शेअर करा',
+      btn_clearance: '🏷️ सवलत ऑफर्स',
+      btn_analytics: '📅 बचत व कॅलेंडर',
+      btn_voice_item: '🎤 बोलून वस्तू व तारीख भरा',
+      tab_all: 'सर्व',
+      tab_soon: 'लवकरच',
+      tab_expired: 'एक्सपायर',
+      tab_safe: 'सुरक्षित',
+      tab_history: 'इतिहास',
+      search_ph: 'वस्तूचे नाव, बारकोड, श्रेणी किंवा बॅच शोधा...',
+      search_ph_home: 'वस्तूचे नाव, बारकोड किंवा श्रेणी शोधा...',
+      mnav_items: 'वस्तू',
+      mnav_soon: 'लवकरच',
+      mnav_stickers: 'स्टिकर्स',
+      mnav_settings: 'सेटिंग्ज',
+      tab_signup: 'नवीन खाते',
+      tab_login: 'लॉग इन',
+      sec_all: 'सर्व सक्रिय वस्तू',
+      sec_soon: 'लवकरच एक्सपायर होणाऱ्या',
+      sec_expired: 'एक्सपायर झालेल्या वस्तू',
+      sec_safe: 'सुरक्षित वस्तू',
+      sec_history: 'पूर्ण झालेला इतिहास',
+      items_word: 'वस्तू',
+      act_sold: 'विकले',
+      act_finished: 'संपले',
+      act_offer: '🏷️ ऑफर',
+      act_share: 'शेअर',
+      act_edit: 'बदला',
+      act_sticker: 'स्टिकर',
+      act_delete: 'हटवा',
+    },
+    gu: {
+      drawer_items: 'બધી વસ્તુઓ',
+      drawer_clearance: 'ડિસ્કાઉન્ટ ઓફર (શેર)',
+      drawer_discount_rules: 'ડિસ્કાઉન્ટ નિયમો',
+      drawer_analytics: 'બચત અને કેલેન્ડર',
+      drawer_sticker: 'QR સ્ટીકર બનાવો',
+      drawer_import: 'એક્સેલ / CSV ઇમ્પોર્ટ',
+      drawer_export: 'એક્સેલ રિપોર્ટ / શેર',
+      drawer_switch: 'ખાતું બદલો',
+      drawer_pro: 'જાહેરાત મુક્ત (Pro)',
+      drawer_settings: 'ખાતાની સેટિંગ્સ',
+      drawer_rate: 'એપને રેટ કરો',
+      drawer_share: 'એપ શેર કરો',
+      drawer_help: 'કેવી રીતે વાપરવું',
+      stat_soon: 'જલ્દી એક્સપાયર',
+      stat_expired: 'એક્સપાયર થયેલ',
+      stat_safe: 'તાજું / સુરક્ષિત',
+      stat_saved: 'વપરાયેલ / બચત',
+      btn_scan: '📷 QR / બારકોડ સ્કેન',
+      btn_add: '➕ વસ્તુ ઉમેરો',
+      btn_export: '📊 એક્સેલ શેર કરો',
+      btn_clearance: '🏷️ સેલ ઓફર',
+      btn_analytics: '📅 બચત અને કેલેન્ડર',
+      btn_voice_item: '🎤 બોલીને વસ્તુ અને તારીખ ઉમેરો',
+      tab_all: 'બધી',
+      tab_soon: 'જલ્દી એક્સપાયર',
+      tab_expired: 'એક્સપાયર',
+      tab_safe: 'સુરક્ષિત',
+      tab_history: 'ઇતિહાસ',
+      search_ph: 'વસ્તુનું નામ, બારકોડ, કેટેગરી કે બેચ શોધો...',
+      search_ph_home: 'વસ્તુનું નામ, બારકોડ કે કેટેગરી શોધો...',
+      mnav_items: 'વસ્તુઓ',
+      mnav_soon: 'જલ્દી',
+      mnav_stickers: 'સ્ટીકર',
+      mnav_settings: 'સેટિંગ્સ',
+      tab_signup: 'નવું ખાતું',
+      tab_login: 'લોગ ઇન',
+      sec_all: 'બધી સક્રિય વસ્તુઓ',
+      sec_soon: 'જલ્દી એક્સપાયર થનાર',
+      sec_expired: 'એક્સપાયર થયેલી વસ્તુઓ',
+      sec_safe: 'સુરક્ષિત વસ્તુઓ',
+      sec_history: 'પૂર્ણ ઇતિહાસ',
+      items_word: 'વસ્તુઓ',
+      act_sold: 'વેચાયું',
+      act_finished: 'પૂરું થયું',
+      act_offer: '🏷️ ઓફર',
+      act_share: 'શેર',
+      act_edit: 'બદલો',
+      act_sticker: 'સ્ટીકર',
+      act_delete: 'કાઢી નાખો',
+    },
+    bn: {
+      drawer_items: 'সব জিনিস',
+      drawer_clearance: 'ডিসকাউন্ট অফার (শেয়ার)',
+      drawer_discount_rules: 'ডিসকাউন্ট নিয়ম',
+      drawer_analytics: 'সঞ্চয় ও ক্যালেন্ডার',
+      drawer_sticker: 'QR স্টিকার তৈরি',
+      drawer_import: 'এক্সেল / CSV ইম্পোর্ট',
+      drawer_export: 'এক্সেল রিপোর্ট / শেয়ার',
+      drawer_switch: 'অ্যাকাউন্ট বদলান',
+      drawer_pro: 'বিজ্ঞাপন বন্ধ করুন (Pro)',
+      drawer_settings: 'অ্যাকাউন্ট সেটিংস',
+      drawer_rate: 'রেটিং দিন',
+      drawer_share: 'অ্যাপ শেয়ার করুন',
+      drawer_help: 'কীভাবে কাজ করে',
+      stat_soon: 'শীঘ্রই মেয়াদ শেষ',
+      stat_expired: 'মেয়াদ শেষ',
+      stat_safe: 'তাজা / নিরাপদ',
+      stat_saved: 'ব্যবহৃত / সঞ্চয়',
+      btn_scan: '📷 QR / বারকোড স্ক্যান',
+      btn_add: '➕ নতুন জিনিস',
+      btn_export: '📊 এক্সেল শেয়ার করুন',
+      btn_clearance: '🏷️ সেল অফার',
+      btn_analytics: '📅 সঞ্চয় ও ক্যালেন্ডার',
+      btn_voice_item: '🎤 বলে নাম ও তারিখ দিন',
+      tab_all: 'সব',
+      tab_soon: 'শীঘ্রই শেষ',
+      tab_expired: 'মেয়াদ শেষ',
+      tab_safe: 'নিরাপদ',
+      tab_history: 'ইতিহাস',
+      search_ph: 'নাম, বারকোড, বিভাগ বা ব্যাচ খুঁজুন...',
+      search_ph_home: 'নাম, বারকোড বা বিভাগ খুঁজুন...',
+      mnav_items: 'জিনিস',
+      mnav_soon: 'শীঘ্রই',
+      mnav_stickers: 'স্টিকার',
+      mnav_settings: 'সেটিংস',
+      tab_signup: 'নতুন অ্যাকাউন্ট',
+      tab_login: 'লগ ইন',
+      sec_all: 'সকল সক্রিয় জিনিস',
+      sec_soon: 'শীঘ্রই মেয়াদ শেষ হবে',
+      sec_expired: 'মেয়াদোত্তীর্ণ জিনিস',
+      sec_safe: 'তাজা ও নিরাপদ জিনিস',
+      sec_history: 'সম্পন্ন ইতিহাস',
+      items_word: 'টি',
+      act_sold: 'বিক্রি হয়েছে',
+      act_finished: 'শেষ হয়েছে',
+      act_offer: '🏷️ অফার',
+      act_share: 'শেয়ার',
+      act_edit: 'বদলান',
+      act_sticker: 'স্টিকার',
+      act_delete: 'মুছুন',
+    },
+    kn: {
+      drawer_items: 'ಎಲ್ಲಾ ವಸ್ತುಗಳು',
+      drawer_clearance: 'ರಿಯಾಯಿತಿ ಆಫರ್ (ಹಂಚಿಕೊಳ್ಳಿ)',
+      drawer_discount_rules: 'ರಿಯಾಯಿತಿ ನಿಯಮಗಳು',
+      drawer_analytics: 'ಉಳಿತಾಯ & ಕ್ಯಾಲೆಂಡರ್',
+      drawer_sticker: 'QR ಸ್ಟಿಕ್ಕರ್ ರಚಿಸಿ',
+      drawer_import: 'ಎಕ್ಸೆಲ್ / CSV ಆಮದು',
+      drawer_export: 'ಎಕ್ಸೆಲ್ ವರದಿ / ಹಂಚಿಕೊಳ್ಳಿ',
+      drawer_switch: 'ಖಾತೆ ಬದಲಿಸಿ',
+      drawer_pro: 'ಜಾಹೀರಾತು ರಹಿತ (Pro)',
+      drawer_settings: 'ಖಾತೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+      drawer_rate: 'ಆ್ಯಪ್ ರೇಟ್ ಮಾಡಿ',
+      drawer_share: 'ಆ್ಯಪ್ ಹಂಚಿಕೊಳ್ಳಿ',
+      drawer_help: 'ಹೇಗೆ ಬಳಸುವುದು',
+      stat_soon: 'ಶೀಘ್ರದಲ್ಲೇ ಮುಗಿಯಲಿದೆ',
+      stat_expired: 'ಅವಧಿ ಮುಗಿದಿದೆ',
+      stat_safe: 'ತಾಜಾ / ಸುರಕ್ಷಿತ',
+      stat_saved: 'ಬಳಸಿದ / ಉಳಿತಾಯ',
+      btn_scan: '📷 QR / ಬಾರ್‌ಕೋಡ್ ಸ್ಕ್ಯಾನ್',
+      btn_add: '➕ ವಸ್ತು ಸೇರಿಸಿ',
+      btn_export: '📊 ಎಕ್ಸೆಲ್ ಹಂಚಿಕೊಳ್ಳಿ',
+      btn_clearance: '🏷️ ರಿಯಾಯಿತಿ ಆಫರ್',
+      btn_analytics: '📅 ಉಳಿತಾಯ & ಕ್ಯಾಲೆಂಡರ್',
+      btn_voice_item: '🎤 ಮಾತನಾಡಿ ವಿವರ ಸೇರಿಸಿ',
+      tab_all: 'ಎಲ್ಲಾ',
+      tab_soon: 'ಶೀಘ್ರದಲ್ಲೇ',
+      tab_expired: 'ಮುಗಿದಿದೆ',
+      tab_safe: 'ಸುರಕ್ಷಿತ',
+      tab_history: 'ಇತಿಹಾಸ',
+      search_ph: 'ವಸ್ತು ಹೆಸರು, ಬಾರ್‌ಕೋಡ್, ವರ್ಗ ಅಥವಾ ಬ್ಯಾಚ್ ಹುಡುಕಿ...',
+      search_ph_home: 'ವಸ್ತು ಹೆಸರು, ಬಾರ್‌ಕೋಡ್ ಅಥವಾ ವರ್ಗ ಹುಡುಕಿ...',
+      mnav_items: 'ವಸ್ತುಗಳು',
+      mnav_soon: 'ಶೀಘ್ರ',
+      mnav_stickers: 'ಸ್ಟಿಕ್ಕರ್',
+      mnav_settings: 'ಸೆಟ್ಟಿಂಗ್ಸ್',
+      tab_signup: 'ಹೊಸ ಖಾತೆ',
+      tab_login: 'ಲಾಗಿನ್',
+      sec_all: 'ಎಲ್ಲಾ ಸಕ್ರಿಯ ವಸ್ತುಗಳು',
+      sec_soon: 'ಶೀಘ್ರದಲ್ಲಿ ಅವಧಿ ಮುಗಿಯುವವು',
+      sec_expired: 'ಅವಧಿ ಮುಗಿದ ವಸ್ತುಗಳು',
+      sec_safe: 'ಸುರಕ್ಷಿತ ವಸ್ತುಗಳು',
+      sec_history: 'ಪೂರ್ಣಗೊಂಡ ಇತಿಹಾಸ',
+      items_word: 'ವಸ್ತುಗಳು',
+      act_sold: 'ಮಾರಾಟವಾಗಿದೆ',
+      act_finished: 'ಮುಗಿದಿದೆ',
+      act_offer: '🏷️ ಆಫರ್',
+      act_share: 'ಹಂಚು',
+      act_edit: 'ತಿದ್ದು',
+      act_sticker: 'ಸ್ಟಿಕ್ಕರ್',
+      act_delete: 'ಅಳಿಸು',
+    },
+    ml: {
+      drawer_items: 'എല്ലാ സാധനങ്ങളും',
+      drawer_clearance: 'ഡിസ്‌കൗണ്ട് ഓഫറുകൾ',
+      drawer_discount_rules: 'ഡിസ്‌കൗണ്ട് നിയമങ്ങൾ',
+      drawer_analytics: 'സമ്പാദ്യം & കലണ്ടർ',
+      drawer_sticker: 'QR സ്റ്റിക്കർ നിർമ്മിക്കുക',
+      drawer_import: 'എക്സൽ / CSV ഇമ്പോർട്ട്',
+      drawer_export: 'എക്സൽ റിപ്പോർട്ട് / ഷെയർ',
+      drawer_switch: 'അക്കൗണ്ട് മാറ്റുക',
+      drawer_pro: 'പരസ്യങ്ങൾ നീക്കുക (Pro)',
+      drawer_settings: 'അക്കൗണ്ട് സെറ്റിംഗ്സ്',
+      drawer_rate: 'റേറ്റ് ചെയ്യുക',
+      drawer_share: 'ആപ്പ് ഷെയർ ചെയ്യുക',
+      drawer_help: 'സഹായം / ഉപയോഗം',
+      stat_soon: 'ഉടൻ കാലാവധി കഴിയും',
+      stat_expired: 'കാലാവധി കഴിഞ്ഞവ',
+      stat_safe: 'സുരക്ഷിതം',
+      stat_saved: 'ഉപയോഗിച്ചത് / ലാഭം',
+      btn_scan: '📷 QR / ബാർകോഡ് സ്കാൻ',
+      btn_add: '➕ സാധനം ചേർക്കുക',
+      btn_export: '📊 എക്സൽ ഷെയർ',
+      btn_clearance: '🏷️ ഓഫറുകൾ',
+      btn_analytics: '📅 സമ്പാദ്യം & കലണ്ടർ',
+      btn_voice_item: '🎤 സംസാരിച്ച് ചേർക്കുക',
+      tab_all: 'എല്ലാം',
+      tab_soon: 'ഉടൻ',
+      tab_expired: 'കഴിഞ്ഞവ',
+      tab_safe: 'സുരക്ഷിതം',
+      tab_history: 'ചരിത്രം',
+      search_ph: 'പേര്, ബാർകോഡ്, വിഭാഗം അല്ലെങ്കിൽ ബാച്ച് തിരയുക...',
+      search_ph_home: 'പേര്, ബാർകോഡ് അല്ലെങ്കിൽ വിഭാഗം തിരയുക...',
+      mnav_items: 'സാധനങ്ങൾ',
+      mnav_soon: 'ഉടൻ',
+      mnav_stickers: 'സ്റ്റിക്കർ',
+      mnav_settings: 'സെറ്റിംഗ്സ്',
+      tab_signup: 'പുതിയ അക്കൗണ്ട്',
+      tab_login: 'ലോഗിൻ',
+      sec_all: 'എല്ലാ സജീവ സാധനങ്ങളും',
+      sec_soon: 'ഉടൻ കാലാവധി കഴിയുന്നവ',
+      sec_expired: 'കാലാവധി കഴിഞ്ഞവ',
+      sec_safe: 'സുരക്ഷിതമായ സാധനങ്ങൾ',
+      sec_history: 'പൂർത്തിയായ ചരിത്രം',
+      items_word: 'എണ്ണം',
+      act_sold: 'വിറ്റു',
+      act_finished: 'തീർന്നു',
+      act_offer: '🏷️ ഓഫർ',
+      act_share: 'ഷെയർ',
+      act_edit: 'മാറ്റുക',
+      act_sticker: 'സ്റ്റിക്കർ',
+      act_delete: 'നീക്കുക',
+    },
+    pa: {
+      drawer_items: 'ਸਾਰੀਆਂ ਚੀਜ਼ਾਂ',
+      drawer_clearance: 'ਡਿਸਕਾਊਂਟ ਆਫਰ (ਸ਼ੇਅਰ)',
+      drawer_discount_rules: 'ਡਿਸਕਾਊਂਟ ਨਿਯਮ',
+      drawer_analytics: 'ਬੱਚਤ ਅਤੇ ਕੈਲੰਡਰ',
+      drawer_sticker: 'QR ਸਟਿੱਕਰ ਬਣਾਓ',
+      drawer_import: 'ਐਕਸਲ / CSV ਇੰਪੋਰਟ',
+      drawer_export: 'ਐਕਸਲ ਰਿਪੋਰਟ / ਸ਼ੇਅਰ',
+      drawer_switch: 'ਖਾਤਾ ਬਦਲੋ',
+      drawer_pro: 'ਐਡ-ਫ੍ਰੀ (Pro)',
+      drawer_settings: 'ਖਾਤਾ ਸੈਟਿੰਗਾਂ',
+      drawer_rate: 'ਐਪ ਨੂੰ ਰੇਟ ਕਰੋ',
+      drawer_share: 'ਐਪ ਸ਼ੇਅਰ ਕਰੋ',
+      drawer_help: 'ਮਦਦ / ਕਿਵੇਂ ਚਲਾਉਣਾ ਹੈ',
+      stat_soon: 'ਜਲਦੀ ਐਕਸਪਾਇਰ',
+      stat_expired: 'ਐਕਸਪਾਇਰ ਹੋ ਚੁੱਕੇ',
+      stat_safe: 'ਤਾਜ਼ਾ / ਸੁਰੱਖਿਅਤ',
+      stat_saved: 'ਵਰਤਿਆ / ਬੱਚਤ',
+      btn_scan: '📷 QR / ਬਾਰਕੋਡ ਸਕੈਨ',
+      btn_add: '➕ ਨਵੀਂ ਚੀਜ਼',
+      btn_export: '📊 ਐਕਸਲ ਸ਼ੇਅਰ ਕਰੋ',
+      btn_clearance: '🏷️ ਸੇਲ ਆਫਰ',
+      btn_analytics: '📅 ਬੱਚਤ ਅਤੇ ਕੈਲੰਡਰ',
+      btn_voice_item: '🎤 ਬੋਲ ਕੇ ਨਾਮ ਅਤੇ ਤਾਰੀਖ ਪਾਓ',
+      tab_all: 'ਸਾਰੇ',
+      tab_soon: 'ਜਲਦੀ ਐਕਸਪਾਇਰ',
+      tab_expired: 'ਐਕਸਪਾਇਰ',
+      tab_safe: 'ਸੁਰੱਖਿਅਤ',
+      tab_history: 'ਹਿਸਟਰੀ',
+      search_ph: 'ਨਾਮ, ਬਾਰਕੋਡ, ਸ਼੍ਰੇਣੀ ਜਾਂ ਬੈਚ ਲੱਭੋ...',
+      search_ph_home: 'ਨਾਮ, ਬਾਰਕੋਡ ਜਾਂ ਸ਼੍ਰੇਣੀ ਲੱਭੋ...',
+      mnav_items: 'ਚੀਜ਼ਾਂ',
+      mnav_soon: 'ਜਲਦੀ',
+      mnav_stickers: 'ਸਟਿੱਕਰ',
+      mnav_settings: 'ਸੈਟਿੰਗਾਂ',
+      tab_signup: 'ਨਵਾਂ ਖਾਤਾ',
+      tab_login: 'ਲੌਗ ਇਨ',
+      sec_all: 'ਸਾਰੀਆਂ ਸਰਗਰਮ ਚੀਜ਼ਾਂ',
+      sec_soon: 'ਜਲਦੀ ਐਕਸਪਾਇਰ ਹੋਣ ਵਾਲੀਆਂ',
+      sec_expired: 'ਐਕਸਪਾਇਰ ਹੋਈਆਂ ਚੀਜ਼ਾਂ',
+      sec_safe: 'ਸੁਰੱਖਿਅਤ ਚੀਜ਼ਾਂ',
+      sec_history: 'ਪੂਰੀ ਹਿਸਟਰੀ',
+      items_word: 'ਚੀਜ਼ਾਂ',
+      act_sold: 'ਵਿਕ ਗਿਆ',
+      act_finished: 'ਖਤਮ ਹੋਇਆ',
+      act_offer: '🏷️ ਆਫਰ',
+      act_share: 'ਸ਼ੇਅਰ',
+      act_edit: 'ਬਦਲੋ',
+      act_sticker: 'ਸਟਿੱਕਰ',
+      act_delete: 'ਹਟਾਓ',
     },
   };
 
@@ -5642,9 +6089,10 @@
   }
 
   function applyLanguage(lang) {
-    currentLang = lang === 'hi' ? 'hi' : 'en';
+    currentLang = LANG_META[lang] ? lang : 'en';
     localStorage.setItem('shelfguard_lang_v1', currentLang);
     const dict = I18N_UI[currentLang] || I18N_UI.en;
+    const meta = LANG_META[currentLang] || LANG_META.en;
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const k = el.dataset.i18n;
       if (dict[k]) el.textContent = dict[k];
@@ -5675,14 +6123,157 @@
     setText('btnVoiceFillItem', 'btn_voice_item');
     setText('tabSignup', 'tab_signup');
     setText('tabLogin', 'tab_login');
-    if ($('searchInput')) $('searchInput').placeholder = dict.search_ph;
-    if ($('langToggleLabel')) $('langToggleLabel').textContent = currentLang === 'hi' ? 'हिं' : 'EN';
-    if ($('drawerLangLabel')) {
-      $('drawerLangLabel').textContent = currentLang === 'hi' ? 'भाषा: हिंदी (Switch to English)' : 'Language: English / हिंदी';
+    if ($('searchInput')) {
+      $('searchInput').placeholder = isShopAccount()
+        ? (dict.search_ph || I18N_UI.en.search_ph)
+        : (dict.search_ph_home || dict.search_ph || I18N_UI.en.search_ph_home);
     }
+    if ($('langToggleLabel')) $('langToggleLabel').textContent = meta.short;
+    if ($('drawerLangLabel')) {
+      $('drawerLangLabel').textContent = `Language: ${meta.native} (${meta.label})`;
+    }
+    document.querySelectorAll('#languageOptionsGrid [data-lang-choice]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.langChoice === currentLang);
+    });
     renderHelpModalContent();
     applyTheme(currentTheme);
     render();
+  }
+
+  function indicWordToEnglish(word) {
+    const raw = String(word || '').trim();
+    if (!raw || !/[\u0900-\u0D7F]/.test(raw)) return raw;
+
+    const BLOCKS = [0x0900, 0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0B80, 0x0C00, 0x0C80, 0x0D00];
+    const INDEP_VOWELS = {
+      0x05: 'a', 0x06: 'aa', 0x07: 'i', 0x08: 'ee', 0x09: 'u', 0x0A: 'oo', 0x0B: 'ru',
+      0x0E: 'e', 0x0F: 'e', 0x10: 'ai', 0x12: 'o', 0x13: 'o', 0x14: 'au',
+    };
+    const CONSONANTS = {
+      0x15: 'k', 0x16: 'kh', 0x17: 'g', 0x18: 'gh', 0x19: 'ng',
+      0x1A: 'ch', 0x1B: 'chh', 0x1C: 'j', 0x1D: 'jh', 0x1E: 'ny',
+      0x1F: 't', 0x20: 'th', 0x21: 'd', 0x22: 'dh', 0x23: 'n',
+      0x24: 't', 0x25: 'th', 0x26: 'd', 0x27: 'dh', 0x28: 'n', 0x29: 'n',
+      0x2A: 'p', 0x2B: 'ph', 0x2C: 'b', 0x2D: 'bh', 0x2E: 'm',
+      0x2F: 'y', 0x30: 'r', 0x31: 'r', 0x32: 'l', 0x33: 'l', 0x34: 'zh',
+      0x35: 'v', 0x36: 'sh', 0x37: 'sh', 0x38: 's', 0x39: 'h',
+      0x58: 'q', 0x59: 'kh', 0x5A: 'gh', 0x5B: 'z', 0x5C: 'd', 0x5D: 'dh', 0x5E: 'f', 0x5F: 'y',
+    };
+    const MATRAS = {
+      0x3E: 'a', 0x3F: 'i', 0x40: 'ee', 0x41: 'u', 0x42: 'oo', 0x43: 'ru',
+      0x46: 'e', 0x47: 'e', 0x48: 'ai', 0x4A: 'o', 0x4B: 'o', 0x4C: 'au',
+    };
+
+    const getBlockOff = (cp) => {
+      for (const base of BLOCKS) {
+        if (cp >= base && cp <= base + 0x7F) return { base, off: cp - base };
+      }
+      return null;
+    };
+
+    let res = '';
+    const chars = Array.from(raw);
+    for (let i = 0; i < chars.length; i++) {
+      const cp = chars[i].codePointAt(0);
+      const info = getBlockOff(cp);
+      if (!info) {
+        res += chars[i];
+        continue;
+      }
+      const { off } = info;
+      if (INDEP_VOWELS[off] !== undefined) {
+        res += INDEP_VOWELS[off];
+      } else if (CONSONANTS[off] !== undefined) {
+        res += CONSONANTS[off];
+        const nextInfo = i + 1 < chars.length ? getBlockOff(chars[i + 1].codePointAt(0)) : null;
+        const nextOff = nextInfo ? nextInfo.off : -1;
+        if (nextOff === 0x4D) {
+          i++; // Virama kills inherent vowel
+        } else if (MATRAS[nextOff] !== undefined) {
+          res += MATRAS[nextOff];
+          i++;
+        } else if (nextOff === -1 && info.base <= 0x0B7F) {
+          // Northern scripts (Devanagari/Bengali/Gurmukhi/Gujarati) drop final schwa
+        } else {
+          res += 'a';
+        }
+      } else if (off === 0x02 || off === 0x01) {
+        const nextInfo = i + 1 < chars.length ? getBlockOff(chars[i + 1].codePointAt(0)) : null;
+        const nextOff = nextInfo ? nextInfo.off : -1;
+        res += (!nextInfo || (nextOff >= 0x2A && nextOff <= 0x2E)) ? 'm' : 'n';
+      } else if (off === 0x03) {
+        res += 'h';
+      } else if (off === 0x3C || off === 0x4D) {
+        // Nukta / leftover halant skipped
+      }
+    }
+
+    const loanwordFixes = {
+      aayil: 'oil', ayil: 'oil', oyl: 'oil', oyal: 'oil',
+      milk: 'milk', milka: 'milk',
+      shugar: 'sugar', sugar: 'sugar', sogar: 'sugar',
+      bisket: 'biscuit', biskat: 'biscuit', biskit: 'biscuit', biskoot: 'biscuit',
+      bred: 'bread', breda: 'bread',
+      batar: 'butter', bataru: 'butter',
+      shampu: 'shampoo', shampoo: 'shampoo',
+      cheej: 'cheese', cheeju: 'cheese',
+      joos: 'juice', joosu: 'juice',
+      saalt: 'salt', saltu: 'salt',
+      rais: 'rice', raisu: 'rice',
+      vatar: 'water', vaatar: 'water',
+      sop: 'soap', sopu: 'soap',
+      taablet: 'tablet', teblet: 'tablet',
+    };
+    const low = res.toLowerCase().trim();
+    return loanwordFixes[low] || res;
+  }
+
+  function translateVoiceItemNameToEnglish(nameText) {
+    const clean = String(nameText || '').trim();
+    if (!clean) return '';
+
+    const COMMON_ITEMS = {
+      // Hindi / Marathi
+      तेल: 'Oil', दूध: 'Milk', चीनी: 'Sugar', शक्कर: 'Sugar', साखर: 'Sugar', चावल: 'Rice', तांदूळ: 'Rice',
+      आटा: 'Atta', मैदा: 'Maida', नमक: 'Salt', मीठ: 'Salt', घी: 'Ghee', तूप: 'Ghee', दही: 'Curd',
+      पनीर: 'Paneer', मक्खन: 'Butter', लोणी: 'Butter', ब्रेड: 'Bread', रोटी: 'Roti', दाल: 'Dal',
+      दवाई: 'Medicine', दवा: 'Medicine', गोली: 'Tablet', औ‍षध: 'Medicine', औषध: 'Medicine',
+      साबुन: 'Soap', चाय: 'Tea', कॉफी: 'Coffee', अंडे: 'Eggs', शहद: 'Honey', पानी: 'Water', बिस्कुट: 'Biscuit',
+      // Telugu
+      నూనె: 'Oil', ఆయిల్: 'Oil', పాలు: 'Milk', మిల్క్: 'Milk', పంచదార: 'Sugar', చక్కెర: 'Sugar',
+      బియ్యం: 'Rice', పిండి: 'Flour', ఉప్పు: 'Salt', నెయ్యి: 'Ghee', పెరుగు: 'Curd', వెన్న: 'Butter',
+      రొట్టె: 'Bread', బ్రెడ్: 'Bread', పప్పు: 'Dal', మందు: 'Medicine', మందులు: 'Medicine', టాబ్లెట్: 'Tablet',
+      సబ్బు: 'Soap', టీ: 'Tea', కాఫీ: 'Coffee', గుడ్లు: 'Eggs', తేనె: 'Honey', నీళ్ళు: 'Water', బిస్కెట్: 'Biscuit',
+      // Tamil
+      எண்ணெய்: 'Oil', பால்: 'Milk', சர்க்கரை: 'Sugar', அரிசி: 'Rice', மாவு: 'Flour', உப்பு: 'Salt',
+      நெய்: 'Ghee', தயிர்: 'Curd', வெண்ணெய்: 'Butter', பருப்பு: 'Dal', மருந்து: 'Medicine', சோப்பு: 'Soap', தேநீர்: 'Tea', தேன்: 'Honey', முட்டை: 'Eggs',
+      // Kannada
+      ಎಣ್ಣೆ: 'Oil', ಹಾಲು: 'Milk', ಸಕ್ಕರೆ: 'Sugar', ಅಕ್ಕಿ: 'Rice', ಹಿಟ್ಟು: 'Flour', ಉಪ್ಪು: 'Salt',
+      ತುಪ್ಪ: 'Ghee', ಮೊಸರು: 'Curd', ಬೆಣ್ಣೆ: 'Butter', ಬೇಳೆ: 'Dal', ಔಷಧಿ: 'Medicine', ಸಾಬೂನು: 'Soap', ಜೇನು: 'Honey', ಮೊಟ್ಟೆ: 'Eggs',
+      // Malayalam
+      എണ്ണ: 'Oil', പാൽ: 'Milk', പഞ്ചസാര: 'Sugar', അരി: 'Rice', മാവ്: 'Flour', ഉപ്പ്: 'Salt',
+      നെയ്യ്: 'Ghee', തൈര്: 'Curd', വെണ്ണ: 'Butter', പരിപ്പ്: 'Dal', മരുന്ന്: 'Medicine', സോപ്പ്: 'Soap', തേൻ: 'Honey', മുട്ട: 'Eggs',
+      // Gujarati
+      તેલ: 'Oil', દૂધ: 'Milk', ખાંડ: 'Sugar', ચોખા: 'Rice', લોટ: 'Flour', મીઠું: 'Salt',
+      ઘી: 'Ghee', દહીં: 'Curd', માખણ: 'Butter', દાળ: 'Dal', દવા: 'Medicine', સાબુ: 'Soap', ચા: 'Tea', મધ: 'Honey',
+      // Bengali
+      তেল: 'Oil', দুধ: 'Milk', চিনি: 'Sugar', চাল: 'Rice', আটা: 'Atta', লবণ: 'Salt', নুন: 'Salt',
+      ঘি: 'Ghee', দই: 'Curd', মাখন: 'Butter', ডাল: 'Dal', ওষুধ: 'Medicine', সাবান: 'Soap', চা: 'Tea', মধু: 'Honey', ডিম: 'Eggs',
+      // Punjabi
+      ਤੇਲ: 'Oil', ਦੁੱਧ: 'Milk', ਖੰਡ: 'Sugar', ਚੌਲ: 'Rice', ਆਟਾ: 'Atta', ਲੂਣ: 'Salt', ਨਮਕ: 'Salt',
+      ਘਿਓ: 'Ghee', ਦਹੀਂ: 'Curd', ਮੱਖਣ: 'Butter', ਦਾਲ: 'Dal', ਦਵਾਈ: 'Medicine', ਸਾਬਣ: 'Soap', ਚਾਹ: 'Tea', ਸ਼ਹਿਦ: 'Honey', ਅੰਡੇ: 'Eggs',
+    };
+
+    const words = clean.split(/\s+/).filter(Boolean).map((w) => {
+      if (COMMON_ITEMS[w]) return COMMON_ITEMS[w];
+      if (/[\u0900-\u0D7F]/.test(w)) {
+        const roman = indicWordToEnglish(w);
+        return roman ? roman.charAt(0).toUpperCase() + roman.slice(1) : w;
+      }
+      if (/^[a-z]/.test(w)) return w.charAt(0).toUpperCase() + w.slice(1);
+      return w;
+    });
+    return words.join(' ').trim();
   }
 
   function parseVoiceItemSpeech(transcript, refDate = todayLocal()) {
@@ -5690,9 +6281,9 @@
     const out = { name: '', expiryDate: '', price: '', qty: '', unit: 'pcs' };
     if (!raw) return out;
 
-    // 0. Normalize Unicode native Indian digits (Devanagari, Bengali, Gujarati, Gurmukhi) -> ASCII 0-9
-    const digitScripts = [0x0966, 0x09e6, 0x0ae6, 0x0a66];
-    let work = raw.replace(/[\u0966-\u096f\u09e6-\u09ef\u0ae6-\u0aef\u0a66-\u0a6f]/g, (ch) => {
+    // 0. Normalize ALL Indian Unicode script digits (Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam) -> 0-9
+    const digitScripts = [0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66];
+    let work = raw.replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/g, (ch) => {
       const code = ch.charCodeAt(0);
       for (const base of digitScripts) {
         if (code >= base && code <= base + 9) return String(code - base);
@@ -5700,50 +6291,49 @@
       return ch;
     });
 
-    // Clean attached punctuation like "quantity: 27," or "₹12/-" while preserving decimals and slash/dash dates
     work = work
       .replace(/₹\s*/g, '₹ ')
       .replace(/\/-/g, ' ')
-      .replace(/[,;:]+/g, ' ')
+      .replace(/[,;:!?]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    // Multilingual token normalization (Unicode boundary safe - works for Devanagari & Latin)
+    // Multilingual token normalization across Hindi, Telugu, Tamil, Marathi, Gujarati, Bengali, Kannada, Malayalam, Punjabi & Romanized
     const tokenMap = [
-      // Hindi / Hinglish / regional month names -> English
-      ['जनवरी|janwari|janvari', 'january'],
-      ['फ़रवरी|फरवरी|farwari|farvari|february|febuary', 'february'],
-      ['मार्च|maarch', 'march'],
-      ['अप्रैल|aprail|april', 'april'],
-      ['मई|mai', 'may'],
-      ['जून|joon', 'june'],
-      ['जुलाई|julai', 'july'],
-      ['अगस्त|agast', 'august'],
-      ['सितंबर|सितम्बर|sitambar', 'september'],
-      ['अक्टूबर|अक्तूबर|aktubar|octubar', 'october'],
-      ['नवंबर|नवम्बर|navambar', 'november'],
-      ['दिसंबर|दिसम्बर|disambar', 'december'],
+      // Month names -> English
+      ['जनवरी|जानेवारी|జనవరి|జనవరిలో|ஜனவரி|જાન્યુઆરી|জানুয়ারি|জানুয়ারী|ಜನವರಿ|ജനുവരി|ਜਨਵਰੀ|janwari|janvari|janavari', 'january'],
+      ['फ़रवरी|फरवरी|फेब्रुवारी|ఫిబ్రవరి|ఫెబ్రవరి|பிப்ரவரி|ફેબ્રુઆરી|ফেব্রুয়ারি|ফেব্রুয়ারী|ಫೆಬ್ರವರಿ|ഫെബ്രുവരി|ਫਰਵਰੀ|farwari|farvari|february|febuary|phibrawari', 'february'],
+      ['मार्च|మార్చి|மார்ச்|માર્ચ|মার্চ|ಮಾರ್ಚ್|മാർച്ച്|ਮਾਰਚ|maarch', 'march'],
+      ['अप्रैल|एप्रिल|ఏప్రిల్|ஏப்ரல்|એપ્રિલ|এপ্রিল|ಏಪ್ರಿಲ್|ഏപ്രിൽ|ਅਪ੍ਰੈਲ|aprail|april|eprial', 'april'],
+      ['मई|मे|మే|மே|મે|মে|ಮೇ|മെയ്|ਮਈ|mai', 'may'],
+      ['जून|జూన్|ஜூன்|જૂન|জুন|ಜೂನ್|ജൂൺ|ਜੂਨ|joon', 'june'],
+      ['जुलाई|जुलै|జులై|జూలై|ஜூலை|જુલાઈ|জুলাই|ಜುಲೈ|ജൂലൈ|ਜੁਲਾਈ|julai', 'july'],
+      ['अगस्त|ऑगस्ट|ఆగస్టు|ஆகஸ்ட்|ઓગસ્ટ|আগস্ট|ಆಗಸ್ಟ್|ഓഗസ്റ്റ്|ਅਗਸਤ|agast', 'august'],
+      ['सितंबर|सितम्बर|सप्टेंबर|సెప్టెంబర్|செப்டம்பர்|સપ્ટેમ્બર|সেপ্টেম্বর|ಸೆಪ್ಟೆಂಬರ್|സെപ്റ്റംബർ|ਸਤੰਬਰ|sitambar', 'september'],
+      ['अक्टूबर|अक्तूबर|ऑक्टोबर|అక్టోబర్|அக்டோபர்|ઓક્ટોબર|অক্টোবর|ಅಕ್ಟೋಬರ್|ഒക്ടോബർ|ਅਕਤੂਬਰ|aktubar|octubar', 'october'],
+      ['नवंबर|नवम्बर|नोव्हेंबर|నవంబర్|நவம்பர்|નવેમ્બર|নভেম্বর|ನವೆಂಬರ್|നവംബർ|ਨਵੰਬਰ|navambar', 'november'],
+      ['दिसंबर|दिसम्बर|डिसेंबर|డిసెంబర్|டிசம்பர்|ડિસેમ્બર|ডিসেম্বর|ಡಿಸೆಂಬರ್|ഡിസംബർ|ਦਸੰਬਰ|disambar', 'december'],
       // Time / relative words
-      ['दिन|दिनों|dinon|din', 'days'],
-      ['महीना|महीने|mahina|mahine', 'months'],
-      ['साल|वर्ष|saal|baras', 'years'],
-      ['कल|kal', 'tomorrow'],
-      ['आज|aaj', 'today'],
-      ['एक्सपायरी|एक्सपायर|तारीख|तारीक|मियाद|tarikh|tareekh|miyad|expiry|expires|exp', 'expiry'],
+      ['दिन|दिनों|दिवस|రోజు|రోజులు|రోజుల్లో|நாள்|நாட்கள்|દિવસ|দিন|ದಿನ|ದಿನಗಳು|ദിവസം|ਦਿਨ|dinon|din|rojulu', 'days'],
+      ['महीना|महीने|महिना|महिने|నెల|నెలలు|నెలల్లో|மாதம்|மாதங்கள்|મહિનો|મહિના|মাস|ತಿಂಗಳು|മാസം|ਮਹੀਨਾ|ਮਹੀਨੇ|mahina|mahine|nelalu', 'months'],
+      ['साल|वर्ष|సంవత్సరం|సంవత్సరాలు|ஆண்டு|வருடம்|વર્ષ|বছর|ವರ್ಷ|വർഷം|ਸਾਲ|saal|baras', 'years'],
+      ['कल|उद्या|రేపు|நாளை|આવતીકાલે|আগামীকাল|ನಾಳೆ|നാളെ|ਭਲਕੇ|kal', 'tomorrow'],
+      ['आज|ఈరోజు|இன்று|આજે|আজ|ಇಂದು|ഇന്ന്|ਅੱਜ|aaj', 'today'],
+      ['एक्सपायरी|एक्सपायर|तारीख|तारीक|मियाद|गडू|ముగింపు|గడువు|తేదీ|ఎక్స్పైరీ|காலாவதி|தேதி|એક્સપાયરી|તારીખ|মেয়াদ|তারিখ|ಅವಧಿ|ದಿನಾಂಕ|കാലാവധി|തീയതി|ਮਿਆਦ|ਤਾਰੀਖ|tarikh|tareekh|miyad|expiry|expires|exp', 'expiry'],
       // Units
-      ['किलोग्राम|किलो|किग्रा|kilo|kilogram|kilograms', 'kg'],
-      ['ग्राम|gm|gram|grams', 'g'],
-      ['मिलीलीटर|मिली', 'ml'],
-      ['लीटर|लिटर|litre|liter|litres|liters|ltr', 'litre'],
-      ['पैकेट|पैकट|packet|packets|pack|packs', 'pkt'],
-      ['डिब्बा|डिब्बे|बॉक्स|dabba|box|boxes', 'box'],
-      ['बोतल|bottle|bottles', 'pcs'],
-      ['पीस|नग|इकाई|टुकड़े|piece|pieces|unit|units|strips|strip|nag', 'pcs'],
+      ['किलोग्राम|किलो|किग्रा|కిలో|కిలోలు|కేజీ|கிலோ|કિલો|কেজি|কিলো|ಕೆಜಿ|ಕಿಲೋ|കിലോ|ਕਿਲੋ|kilo|kilogram|kilograms', 'kg'],
+      ['ग्राम|గ్రాము|గ్రాములు|గ్రాం|கிராம்|ગ્રામ|গ্রাম|ಗ್ರಾಂ|ഗ്രാം|ਗ੍ਰਾਮ|gm|gram|grams', 'g'],
+      ['मिलीलीटर|मिली|మిల్లీ|மில்லி|મિલી|মিলি|ಮಿಲಿ|മില്ലി|ਮਿਲੀ', 'ml'],
+      ['लीटर|लिटर|లీటర్|లీటర్లు|லிட்டர்|લિટર|লিটার|ಲೀಟರ್|ലിറ്റർ|ਲੀਟਰ|litre|liter|litres|liters|ltr', 'litre'],
+      ['पैकेट|पैकट|ప్యాకెట్|ప్యాకెట్లు|பாக்கெட்|પેકેટ|প্যাকেট|ಪ್ಯಾಕೆಟ್|പാക്കറ്റ്|ਪੈਕੇਟ|packet|packets|pack|packs', 'pkt'],
+      ['डिब्बा|डिब्बे|बॉक्स|డబ్బా|బాక్స్|பாக்ஸ்|બોક્સ|বাক্স|ಬಾಕ್ಸ್|ബോക്സ്|ਡੱਬਾ|dabba|box|boxes', 'box'],
+      ['बोतल|బాటిల్|பாட்டில்|બોટલ|বোতল|ಬಾಟಲಿ|ബോട്ടിൾ|ਬੋਤਲ|bottle|bottles', 'pcs'],
+      ['पीस|नग|इकाई|टुकड़े|పీస్|పీసులు|నగ్|பீஸ்|நம்பர்|નંગ|পিছ|পিস|ಪೀಸ್|പീസ്|ਪੀਸ|piece|pieces|unit|units|strips|strip|nag', 'pcs'],
       // Quantity labels
-      ['मात्रा|संख्या|तादाद|गिनती|quantity|qty|count|matra|sankhya|tadad', 'quantity'],
+      ['मात्रा|संख्या|तादाद|गिनती|नग|పరిమాణం|సంఖ్య|క్వాంటిటీ|அளவு|எண்ணிக்கை|જથ્થો|સંખ્યા|পরিমাণ|সংখ্যা|ಪರಿಮಾಣ|ಪ್ರಮಾಣ|ಸಂಖ್ಯೆ|അളവ്|എണ്ണം|ਮਾਤਰਾ|ਗਿਣਤੀ|quantity|qty|count|matra|sankhya|tadad|parimanam', 'quantity'],
       // Price / currency labels
-      ['कीमत|दाम|रेट|भाव|मूल्य|keemat|kimat|daam|dam|bhav|mulya|price|rate|mrp|cost|amount', 'price'],
-      ['रुपये|रुपए|रुपया|rupaye|rupaiya|rupee|rupees', 'rupees'],
+      ['कीमत|दाम|रेट|भाव|मूल्य|किंमत|ధర|ధరకు|వెల|రేటు|ప్రైస్|விலை|કિંમત|ભાવ|দাম|মূল্য|ಬೆಲೆ|ದರ|വില|ਕੀਮਤ|ਰੇਟ|keemat|kimat|daam|dam|bhav|mulya|dhara|vela|vilai|price|rate|mrp|cost|amount', 'price'],
+      ['रुपये|रुपए|रुपया|रूपया|रूपये|రూపాయలు|రూపాయి|ரூபாய்|રૂપિયા|টাকা|রুপি|ರೂಪಾಯಿ|രൂപ|ਰੁਪਏ|rupaye|rupaiya|rupayalu|rupee|rupees', 'rupees'],
     ];
     for (const [pattern, target] of tokenMap) {
       work = work.replace(
@@ -5752,15 +6342,15 @@
       );
     }
 
-    // Replace common spoken number words when paired with field labels/units/currency/time
+    // Spoken number words paired with field labels/units/currency/time across EN/HI/TE/TA
     const numWords = {
       zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-      eleven: 11, twelve: 12, fifteen: 15, twenty: 20, twentyfive: 25, thirty: 30, forty: 40, fifty: 50, sixty: 60,
-      seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+      eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
       ek: 1, एक: 1, दो: 2, teen: 3, तीन: 3, char: 4, चार: 4, paanch: 5, पांच: 5, पाँच: 5,
       chhah: 6, छह: 6, saat: 7, सात: 7, aath: 8, आठ: 8, nau: 9, नौ: 9, das: 10, दस: 10,
-      gyarah: 11, ग्यारह: 11, barah: 12, बारह: 12, pandrah: 15, पंद्रह: 15, bees: 20, बीस: 20,
-      pachis: 25, पच्चीस: 25, tees: 30, तीस: 30, chalis: 40, चालीस: 40, pachas: 50, पचास: 50, sau: 100, सौ: 100,
+      bees: 20, बीस: 20, pachas: 50, पचास: 50, sau: 100, सौ: 100,
+      ఒక: 1, ఒకటి: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9, పది: 10, ఇరవై: 20, యాభై: 50, వంద: 100,
+      ஒன்று: 1, இரண்டு: 2, மூன்று: 3, நான்கு: 4, ஐந்து: 5, பத்து: 10, இருபது: 20, ஐம்பது: 50,
     };
     const wordKeys = Object.keys(numWords).join('|');
     work = work.replace(
@@ -5782,7 +6372,7 @@
     const refYear = refDate.getFullYear();
     const refIso = formatDateInput(refDate);
 
-    // 1. Extract Expiry Date FIRST (so dates like "28 jan 2027" don't collide with qty/price numbers)
+    // 1. Extract Expiry Date FIRST
     if (/(?:^|\s)tomorrow(?=\s|$)/i.test(work)) {
       out.expiryDate = formatDateInput(addDays(refDate, 1));
       work = work.replace(/(?:^|\s)tomorrow(?=\s|$)/i, ' ');
@@ -5874,7 +6464,7 @@
       return 'pcs';
     };
 
-    // 2. Extract Quantity ("quantity 27", "quantity 5 kg", "27 quantity", OR "5 kg" / "3 pkt")
+    // 2. Extract Quantity
     const labeledQty =
       work.match(/(?:^|\s)quantity\s+(\d{1,4}(?:\.\d{1,2})?)(?:\s+(kg|g|ml|l|litre|pkt|box|pcs))?(?=\s|$)/i) ||
       work.match(/(?:^|\s)(\d{1,4}(?:\.\d{1,2})?)\s+(kg|g|ml|l|litre|pkt|box|pcs)?\s*quantity(?=\s|$)/i);
@@ -5893,7 +6483,7 @@
       }
     }
 
-    // 3. Extract Price ("price 12", "12 price", "₹ 45", "rs 60", "60 rupees", "60 ka")
+    // 3. Extract Price
     const labeledPrice =
       work.match(/(?:^|\s)(?:price|₹|rs\.?|inr)\s+(\d{1,6}(?:\.\d{1,2})?)(?:\s+(?:rupees|rs\.?|₹|ka|का))?(?=\s|$)/i) ||
       work.match(/(?:^|\s)(\d{1,6}(?:\.\d{1,2})?)\s+(?:price|rupees|rs\.?|₹|ka|का)(?=\s|$)/i);
@@ -5903,16 +6493,13 @@
       work = work.replace(labeledPrice[0], ' ');
     }
 
-    // 4. Clean remaining label/filler words so only clean Product Name remains
+    // 4. Clean remaining label/filler words and convert any Indic item name into clean English letters
     work = work
       .replace(/(?:^|\s)(?:expiry|date|price|quantity|rupees|rs\.?|₹|valid\s+till|best\s+before|on|of|ko|hai|को|है|पर)(?=\s|$)/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (/^[a-z]/.test(work)) {
-      work = work.charAt(0).toUpperCase() + work.slice(1);
-    }
-    out.name = work;
+    out.name = translateVoiceItemNameToEnglish(work);
     return out;
   }
 
@@ -5952,11 +6539,16 @@
 
     try {
       const rec = new SR();
-      rec.lang = currentLang === 'hi' ? 'hi-IN' : 'en-IN';
+      rec.lang = LANG_META[currentLang]?.locale || 'en-IN';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       if (buttonEl) buttonEl.classList.add('is-listening');
-      if (statusEl) statusEl.textContent = currentLang === 'hi' ? '🔴 सुन रहा हूँ... बोलिए' : '🔴 Listening... speak item & date';
+      if (statusEl) {
+        const langMeta = LANG_META[currentLang] || LANG_META.en;
+        statusEl.textContent = currentLang === 'hi'
+          ? '🔴 सुन रहा हूँ... बोलिए'
+          : `🔴 Listening (${langMeta.native})... speak item, date, qty & price`;
+      }
 
       rec.onresult = (evt) => {
         const text = evt?.results?.[0]?.[0]?.transcript || '';

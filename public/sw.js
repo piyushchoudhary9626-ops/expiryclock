@@ -1,5 +1,5 @@
-const CACHE_NAME = 'shelfguard-v67';
-const ASSETS = ['./', './index.html', './privacy.html', './styles.css?v=67', './app.js?v=67', './cloud.js?v=67', './config.js?v=67', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'shelfguard-v68';
+const ASSETS = ['./', './index.html', './privacy.html', './styles.css?v=68', './app.js?v=68', './cloud.js?v=68', './config.js?v=68', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
