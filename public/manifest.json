@@ -1,8 +1,8 @@
 {
   "id": "./",
   "scope": "./",
-  "name": "ShelfGuard - Smart Expiry Reminder",
-  "short_name": "ShelfGuard",
+  "name": "ExpiryClock - Smart Expiry Reminder",
+  "short_name": "ExpiryClock",
   "description": "Scan QR codes, barcodes, or packet photos to track item expiry dates and get timely alerts for Home and Shop accounts.",
   "start_url": "./",
   "display": "standalone",

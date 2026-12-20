@@ -20,7 +20,7 @@
     Groceries: 'Tip: Store in dry airtight containers (FIFO rotation).',
     Cosmetics: 'Tip: Check Period-After-Opening (PAO) symbol on pack.',
     Beverages: 'Tip: Refrigerate once opened and consume within 48 hours.',
-    Other: 'Tip: Label container with a ShelfGuard QR sticker.',
+    Other: 'Tip: Label container with an ExpiryClock QR sticker.',
   };
 
   const CATEGORY_ICONS = {
@@ -589,8 +589,8 @@
             ? 'पैकेट, डिब्बे या दुकान की शेल्फ पर चिपकाने के लिए QR स्टिकर बनाएं — स्कैन करते ही पूरी डिटेल भर जाएगी।'
             : 'रसोई के डिब्बों, दवाइयों या घर के सामान के लिए QR स्टिकर बनाएं — स्कैन करते ही पूरी डिटेल भर जाएगी।')
         : (shop
-            ? 'Print and attach a scannable label to packs, boxes, or shop shelves. Scanning it auto-fills item details in ShelfGuard.'
-            : 'Print and attach a scannable label to kitchen jars, containers, or medicine boxes. Scanning it auto-fills details in ShelfGuard.');
+            ? 'Print and attach a scannable label to packs, boxes, or shop shelves. Scanning it auto-fills item details in ExpiryClock.'
+            : 'Print and attach a scannable label to kitchen jars, containers, or medicine boxes. Scanning it auto-fills details in ExpiryClock.');
     }
 
     $('statSoonHint').textContent = `Within ${defaultDays} days`;
@@ -1720,10 +1720,10 @@
       manualHint = `Found "${resolvedName}". This barcode/QR didn't carry an expiry date — enter the date printed on the pack.`;
       toastMsg = `Matched: ${resolvedName}. Enter expiry date from pack.`;
     } else if (!resolvedName && scannedExp) {
-      manualHint = 'Expiry date read from code! Enter the product name once so ShelfGuard remembers it next time.';
+      manualHint = 'Expiry date read from code! Enter the product name once so ExpiryClock remembers it next time.';
       toastMsg = 'Expiry date read from barcode! Enter product name.';
     } else {
-      manualHint = 'Product details were not embedded in this code/database yet. Enter Name & Expiry once — ShelfGuard will remember it next time.';
+      manualHint = 'Product details were not embedded in this code/database yet. Enter Name & Expiry once — ExpiryClock will remember it next time.';
       toastMsg = 'Code scanned! Enter product name and expiry date.';
     }
 
@@ -2760,7 +2760,7 @@
     // Overview Sheet (Picklist Sheets Summary + Product Category Breakdown)
     const { stText, rangeText } = filterMeta;
     const overviewRows = [
-      [{ v: `ShelfGuard Report — ${acct.accountName}`, s: 1 }],
+      [{ v: `ExpiryClock Report — ${acct.accountName}`, s: 1 }],
       [{ v: `Picklist Sheets: ${stText} | Date Range: ${rangeText} | Generated: ${formatDateInput(todayLocal())}`, s: 5 }],
       [],
       [{ v: '1. Selected Picklist Sheets Summary', s: 5 }],
@@ -3067,7 +3067,7 @@
     const entries = getExportEntriesForAccount(acct, statuses, dateFrom, dateTo);
     const filterMeta = formatFilterBadgeText(statuses, dateFrom, dateTo);
     const { bytes, sheetCount } = buildMultiSheetXlsx(acct, entries, filterMeta, statuses);
-    const filename = `shelfguard-${acct.type}-report-${formatDateInput(todayLocal())}.xlsx`;
+    const filename = `expiryclock-${acct.type}-report-${formatDateInput(todayLocal())}.xlsx`;
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     return { acct, entries, statuses, bytes, sheetCount, filename, mime };
   }
@@ -3155,7 +3155,7 @@
     closeModal('shareListModal');
     showToast(
       result === 'native'
-        ? `Saved ${payload.filename} to Downloads/ShelfGuard!`
+        ? `Saved ${payload.filename} to Downloads/ExpiryClock!`
         : result === 'shared'
           ? `Excel (.xlsx) ready to save or share!`
           : `Downloaded ${payload.filename} (${payload.sheetCount} sheets)!`
@@ -3184,7 +3184,7 @@
           const sheetList = ['Overview', ...EXPORT_STATUS_TABS.filter((t) => stSet.has(t.key)).map((t) => t.label)].join(', ');
           const viewerUrl = new URL('./report.html', window.location.href);
           viewerUrl.searchParams.set('f', up.filename);
-          const msg = `*ShelfGuard Excel Report — ${payload.acct.accountName}*\nItems: ${payload.entries.length}\nSheets: ${sheetList}\n\nOpen Excel Sheets:\n${viewerUrl.toString()}`;
+          const msg = `*ExpiryClock Excel Report — ${payload.acct.accountName}*\nItems: ${payload.entries.length}\nSheets: ${sheetList}\n\nOpen Excel Sheets:\n${viewerUrl.toString()}`;
           closeModal('shareListModal');
           window.open(buildWhatsAppUrl(msg), '_blank', 'noopener');
           showToast('Excel viewer link opened in WhatsApp — pick your contact!');
@@ -3203,7 +3203,7 @@
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [xlsxFile] })) {
       try {
         await navigator.share({
-          title: `ShelfGuard — ${payload.acct.accountName}`,
+          title: `ExpiryClock — ${payload.acct.accountName}`,
           files: [xlsxFile],
         });
         closeModal('shareListModal');
@@ -3222,7 +3222,7 @@
     if (isMobileDevice && navigator.share && navigator.canShare && navigator.canShare({ files: [csvFile] })) {
       try {
         await navigator.share({
-          title: `ShelfGuard — ${payload.acct.accountName}`,
+          title: `ExpiryClock — ${payload.acct.accountName}`,
           files: [csvFile],
         });
         closeModal('shareListModal');
@@ -3254,7 +3254,7 @@
       openClearanceModal(item.id);
       return;
     }
-    const msg = `*[EXPIRY REMINDER] ${acct.accountName}*\nItem: *${item.name}*\nStatus: ${st.label}\nExpiry: ${formatReadableDate(item.expiryDate)}\nQty: ${item.qty || 1}\n\nMark finished in ShelfGuard if already used.`;
+    const msg = `*[EXPIRY REMINDER] ${acct.accountName}*\nItem: *${item.name}*\nStatus: ${st.label}\nExpiry: ${formatReadableDate(item.expiryDate)}\nQty: ${item.qty || 1}\n\nMark finished in ExpiryClock if already used.`;
     window.open(buildWhatsAppUrl(msg), '_blank', 'noopener');
   }
 
@@ -3340,7 +3340,7 @@
         ctx.fillStyle = '#0f766e';
         ctx.font = 'bold 16px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('SHELFGUARD QR STICKER', canvas.width / 2, 48);
+        ctx.fillText('EXPIRYCLOCK QR STICKER', canvas.width / 2, 48);
 
         ctx.fillStyle = '#0f172a';
         ctx.font = 'bold 24px sans-serif';
@@ -3355,7 +3355,7 @@
 
         ctx.fillStyle = '#64748b';
         ctx.font = '500 14px sans-serif';
-        ctx.fillText('Scan with ShelfGuard to edit or track expiry', canvas.width / 2, 452);
+        ctx.fillText('Scan with ExpiryClock to edit or track expiry', canvas.width / 2, 452);
 
         const dataUrl = canvas.toDataURL('image/png');
         const filename = `sticker-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'label'}.png`;
@@ -3732,7 +3732,7 @@
     saveStore(false);
     render();
     closeModal('proUpgradeModal');
-    showToast('👑 Payment verified! ShelfGuard Pro is active & ads are off.');
+    showToast('👑 Payment verified! ExpiryClock Pro is active & ads are off.');
   }
 
   async function handleProCheckout() {
@@ -3802,7 +3802,7 @@
           key: orderData.keyId,
           amount: orderData.amount,
           currency: orderData.currency || 'INR',
-          name: 'ShelfGuard Pro',
+          name: 'ExpiryClock Pro',
           description: selectedProPlan === 'yearly' ? 'Yearly Ad-Free + WhatsApp Alerts' : 'Monthly Ad-Free + WhatsApp Alerts',
           order_id: orderData.orderId,
           prefill: {
@@ -3997,16 +3997,16 @@
 
   async function shareAppWithFriends() {
     const appUrl = new URL('./', window.location.href).toString();
-    const shareText = `Try ShelfGuard — Smart Expiry Reminder & Barcode Scanner for Home & Shop! Track expiry dates, get WhatsApp & browser reminders, and export Excel reports:\n${appUrl}`;
+    const shareText = `Try ExpiryClock — Smart Expiry Reminder & Barcode Scanner for Home & Shop! Track expiry dates, get WhatsApp & browser reminders, and export Excel reports:\n${appUrl}`;
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'ShelfGuard — Smart Expiry Reminder',
+          title: 'ExpiryClock — Smart Expiry Reminder',
           text: 'Never let groceries, medicines, or store stock expire silently.',
           url: appUrl,
         });
-        showToast('Thanks for sharing ShelfGuard!');
+        showToast('Thanks for sharing ExpiryClock!');
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -4028,7 +4028,7 @@
       'Fresh Milk 1L,Dairy,2026-12-20,2,L,54,D-101,Fridge Top,8901262010023,Daily stock',
       'Basmati Rice,Groceries,2027-06-15,5,kg,110,G-12,Rack 2,,5kg sack',
     ].join('\n');
-    downloadFile('shelfguard-import-template.csv', '\uFEFF' + sample, 'text/csv;charset=utf-8');
+    downloadFile('expiryclock-import-template.csv', '\uFEFF' + sample, 'text/csv;charset=utf-8');
   }
 
   function parseCsvRows(text) {
@@ -4485,7 +4485,7 @@
       lines.push(row.join(','));
     }
     downloadFile(
-      `shelfguard-${acct.type}-${formatDateInput(todayLocal())}.csv`,
+      `expiryclock-${acct.type}-${formatDateInput(todayLocal())}.csv`,
       '\uFEFF' + lines.join('\n'),
       'text/csv;charset=utf-8'
     );
@@ -7133,7 +7133,7 @@
   function renderHelpModalContent() {
     const hi = currentLang === 'hi';
     if ($('helpModalTitle')) {
-      $('helpModalTitle').textContent = hi ? '❓ ऐप कैसे इस्तेमाल करें' : '❓ How ShelfGuard Works';
+      $('helpModalTitle').textContent = hi ? '❓ ऐप कैसे इस्तेमाल करें' : '❓ How ExpiryClock Works';
     }
     const body = $('helpModalBody');
     if (!body) return;

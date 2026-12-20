@@ -1,7 +1,7 @@
 {
   "name": "shelfguard-app",
   "version": "1.0.0",
-  "description": "ShelfGuard - Smart QR/Barcode Expiry Reminder for Households & Shopkeepers",
+  "description": "ExpiryClock - Smart QR/Barcode Expiry Reminder for Households & Shopkeepers",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

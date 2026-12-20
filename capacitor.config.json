@@ -1,6 +1,6 @@
 {
-  "appId": "in.shelfguard.app",
-  "appName": "ShelfGuard",
+  "appId": "in.expiryclock.app",
+  "appName": "ExpiryClock",
   "webDir": "public",
   "bundledWebRuntime": false,
   "server": {

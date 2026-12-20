@@ -1,4 +1,4 @@
-name: Deploy ShelfGuard to GitHub Pages
+name: Deploy ExpiryClock to GitHub Pages
 
 on:
   push:

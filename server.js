@@ -284,7 +284,7 @@ async function runSupabaseExpirySweep(forceUserId = null) {
     if (urgent.length === 0) continue;
 
     const lines = urgent.slice(0, 8).map((u) => `• ${u.item.name} (${u.status}, Exp: ${u.item.expiryDate})`);
-    const prefix = acc.account_type === 'shop' ? '🏪 ShelfGuard Shop Stock Alert' : '🏠 ShelfGuard Home Reminder';
+    const prefix = acc.account_type === 'shop' ? '🏪 ExpiryClock Shop Stock Alert' : '🏠 ExpiryClock Home Reminder';
     const msg = `${prefix} (${acc.account_name}):\n${lines.join('\n')}`;
     const summaryInline = urgent.slice(0, 5).map((u) => `${u.item.name} (${u.status})`).join(', ');
 
@@ -351,7 +351,7 @@ async function runScheduledExpirySweep(forceUserId = null) {
     if (urgent.length === 0) continue;
 
     const lines = urgent.slice(0, 8).map((u) => `• ${u.item.name} (${u.status}, Exp: ${u.item.expiryDate})`);
-    const prefix = user.type === 'shop' ? '🏪 ShelfGuard Shop Stock Alert' : '🏠 ShelfGuard Home Reminder';
+    const prefix = user.type === 'shop' ? '🏪 ExpiryClock Shop Stock Alert' : '🏠 ExpiryClock Home Reminder';
     const msg = `${prefix} (${user.accountName}):\n${lines.join('\n')}`;
     const summaryInline = urgent.slice(0, 5).map((u) => `${u.item.name} (${u.status})`).join(', ');
 
@@ -552,7 +552,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, {
       ok: true,
-      service: 'ShelfGuard',
+      service: 'ExpiryClock',
       supabaseConfigured: Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY),
       whatsappCloudConfigured: Boolean(WHATSAPP_TOKEN && WHATSAPP_PHONE_NUMBER_ID),
       razorpayConfigured: Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET),
@@ -621,8 +621,8 @@ const server = http.createServer(async (req, res) => {
     if (!to) return sendJson(res, 400, { ok: false, error: 'Valid WhatsApp number required in "to"' });
     const result = await sendWhatsAppCloudMessage(
       to,
-      body.message || '✅ ShelfGuard test alert: Your WhatsApp expiry notifications are connected!',
-      [body.accountName || 'ShelfGuard', 'Test Expiry Alert Connected']
+      body.message || '✅ ExpiryClock test alert: Your WhatsApp expiry notifications are connected!',
+      [body.accountName || 'ExpiryClock', 'Test Expiry Alert Connected']
     );
     return sendJson(res, result.sent ? 200 : 400, { ok: result.sent, ...result });
   }
@@ -756,9 +756,9 @@ function getLanUrls(port) {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`ShelfGuard Desktop: http://localhost:${PORT}`);
+  console.log(`ExpiryClock Desktop: http://localhost:${PORT}`);
   const lanUrls = getLanUrls(PORT);
-  lanUrls.forEach((u) => console.log(`ShelfGuard Mobile (Same Wi-Fi): ${u}`));
+  lanUrls.forEach((u) => console.log(`ExpiryClock Mobile (Same Wi-Fi): ${u}`));
   runScheduledExpirySweep().catch(() => {});
   setInterval(() => {
     runScheduledExpirySweep().catch(() => {});

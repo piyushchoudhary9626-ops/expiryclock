@@ -71,11 +71,12 @@ if (neededPerms.length > 0) {
 }
 
 // 4. Request runtime CAMERA + RECORD_AUDIO permissions & wire Print/Download JS bridge in MainActivity
-const mainActPath = path.join('android', 'app', 'src', 'main', 'java', 'in', 'shelfguard', 'app', 'MainActivity.java');
+const mainActPath = path.join('android', 'app', 'src', 'main', 'java', 'in', 'expiryclock', 'app', 'MainActivity.java');
+fs.mkdirSync(path.dirname(mainActPath), { recursive: true });
 fs.writeFileSync(
   mainActPath,
   [
-    'package in.shelfguard.app;',
+    'package in.expiryclock.app;',
     '',
     'import android.Manifest;',
     'import android.app.DownloadManager;',
@@ -153,14 +154,14 @@ fs.writeFileSync(
     '                int comma = clean.indexOf(",");',
     '                if (comma >= 0) clean = clean.substring(comma + 1);',
     '                byte[] data = Base64.decode(clean, Base64.DEFAULT);',
-    '                String safeName = (filename == null || filename.trim().isEmpty()) ? ("shelfguard-" + System.currentTimeMillis()) : filename.replaceAll("[^a-zA-Z0-9._-]", "_");',
+    '                String safeName = (filename == null || filename.trim().isEmpty()) ? ("expiryclock-" + System.currentTimeMillis()) : filename.replaceAll("[^a-zA-Z0-9._-]", "_");',
     '                String mime = (mimeType == null || mimeType.isEmpty()) ? "application/octet-stream" : mimeType;',
     '',
     '                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {',
     '                    ContentValues values = new ContentValues();',
     '                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);',
     '                    values.put(MediaStore.Downloads.MIME_TYPE, mime);',
-    '                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ShelfGuard");',
+    '                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ExpiryClock");',
     '                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);',
     '                    if (uri == null) return false;',
     '                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {',
@@ -193,7 +194,7 @@ fs.writeFileSync(
     '                    if (wv == null) return;',
     '                    PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);',
     '                    if (pm != null) {',
-    '                        pm.print("ShelfGuard Sticker", wv.createPrintDocumentAdapter("ShelfGuard Sticker"), new PrintAttributes.Builder().build());',
+    '                        pm.print("ExpiryClock Sticker", wv.createPrintDocumentAdapter("ExpiryClock Sticker"), new PrintAttributes.Builder().build());',
     '                    }',
     '                } catch (Exception e) {',
     '                    Toast.makeText(MainActivity.this, "Print unavailable: " + e.getMessage(), Toast.LENGTH_SHORT).show();',

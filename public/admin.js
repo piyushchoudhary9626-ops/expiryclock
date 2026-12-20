@@ -159,7 +159,7 @@
 
     if (ratings.length === 0) {
       ratingsEl.innerHTML =
-        '<div class="admin-user-row"><small>No user ratings submitted yet. When users rate ShelfGuard from the ☰ menu, their stars and feedback appear here.</small></div>';
+        '<div class="admin-user-row"><small>No user ratings submitted yet. When users rate ExpiryClock from the ☰ menu, their stars and feedback appear here.</small></div>';
       return;
     }
 
@@ -428,7 +428,7 @@
       const res = await fetch(`${backendBase()}/api/whatsapp/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: phone, accountName: 'ShelfGuard Admin Test', adminPasscodeHash }),
+        body: JSON.stringify({ to: phone, accountName: 'ExpiryClock Admin Test', adminPasscodeHash }),
       });
       const data = await res.json().catch(() => ({}));
       out.textContent = res.ok && data.ok ? `✅ Sent test WhatsApp to ${phone}!` : `❌ ${data.reason || data.error || 'WHATSAPP_TOKEN not set on backend'}`;

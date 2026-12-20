@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#0f766e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="ShelfGuard" />
-  <title>ShelfGuard — Smart Expiry Reminder</title>
+  <meta name="apple-mobile-web-app-title" content="ExpiryClock" />
+  <title>ExpiryClock — Smart Expiry Reminder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=73" />
+  <link rel="stylesheet" href="./styles.css?v=74" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -23,9 +23,9 @@
       <!-- Brand / Intro Panel -->
       <div class="auth-hero">
         <div class="auth-brand">
-          <img src="./icon.svg" alt="ShelfGuard" class="brand-logo" />
+          <img src="./icon.svg" alt="ExpiryClock" class="brand-logo" />
           <div>
-            <h1 class="brand-title">ShelfGuard</h1>
+            <h1 class="brand-title">ExpiryClock</h1>
             <p class="brand-sub">Smart QR &amp; Barcode Expiry Tracker</p>
           </div>
         </div>
@@ -170,9 +170,9 @@
 
           <p class="field-error hidden" id="loginError"></p>
 
-          <button type="submit" class="btn btn-primary btn-lg full-btn" id="btnLoginSubmit">🔓 Log In to ShelfGuard</button>
+          <button type="submit" class="btn btn-primary btn-lg full-btn" id="btnLoginSubmit">🔓 Log In to ExpiryClock</button>
           <p class="muted-note" style="text-align:center;margin-top:10px;">
-            By using ShelfGuard, you agree to our <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy &amp; Data Safety</a>.
+            By using ExpiryClock, you agree to our <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy &amp; Data Safety</a>.
           </p>
         </form>
       </div>
@@ -185,9 +185,9 @@
     <header class="topbar">
       <div class="brand">
         <button type="button" class="hamburger-btn" id="btnOpenDrawer" aria-label="Open menu" title="Menu">☰</button>
-        <img src="./icon.svg" alt="ShelfGuard" class="brand-logo" />
+        <img src="./icon.svg" alt="ExpiryClock" class="brand-logo" />
         <div>
-          <h1 class="brand-title">ShelfGuard</h1>
+          <h1 class="brand-title">ExpiryClock</h1>
           <p class="brand-sub" id="accountSubtitle">Home Account • Personal Inventory</p>
         </div>
       </div>
@@ -195,7 +195,7 @@
       <div class="topbar-actions">
         <button type="button" class="icon-btn" id="btnLangToggle" title="Choose App Language">🌐 <span id="langToggleLabel">EN</span></button>
         <button type="button" class="icon-btn" id="btnThemeToggle" title="Toggle Dark Mode">🌙</button>
-        <button type="button" class="icon-btn" id="btnHelp" title="How ShelfGuard Works">❓ <span class="desktop-only-inline">Help</span></button>
+        <button type="button" class="icon-btn" id="btnHelp" title="How ExpiryClock Works">❓ <span class="desktop-only-inline">Help</span></button>
         <button type="button" class="icon-btn" id="btnBell" title="Auto-Notification Center">
           🔔 <span class="badge" id="alertCountBadge">0</span>
         </button>
@@ -346,7 +346,7 @@
       <div id="adBannerBar" class="ad-banner-bar hidden" aria-label="Sponsored Ad">
         <div class="ad-banner-inner" id="adBannerContent">
           <span class="ad-tag">AD</span>
-          <span class="ad-copy">Go Ad-Free &amp; unlock 24×7 WhatsApp alerts with ShelfGuard Pro.</span>
+          <span class="ad-copy">Go Ad-Free &amp; unlock 24×7 WhatsApp alerts with ExpiryClock Pro.</span>
           <button type="button" class="btn btn-sm btn-warning" id="btnAdUpgrade">👑 Remove Ads</button>
         </div>
       </div>
@@ -421,7 +421,7 @@
   <div class="modal hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="helpModalTitle">❓ How ShelfGuard Works</h2>
+        <h2 id="helpModalTitle">❓ How ExpiryClock Works</h2>
         <button type="button" class="close-btn" data-close="helpModal">&times;</button>
       </div>
       <div class="modal-body help-body" id="helpModalBody">
@@ -468,7 +468,7 @@
         <button type="button" class="close-btn" data-close="languageModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="muted-note" id="languageModalSubtitle" style="margin:0 0 12px;">Select your preferred language for ShelfGuard menus and voice alerts:</p>
+        <p class="muted-note" id="languageModalSubtitle" style="margin:0 0 12px;">Select your preferred language for ExpiryClock menus and voice alerts:</p>
         <div class="type-picker" id="languageOptionsGrid">
           <button type="button" class="type-card active" data-lang-choice="en"><strong>English</strong><small>Default (EN)</small></button>
           <button type="button" class="type-card" data-lang-choice="hi"><strong>हिंदी</strong><small>Hindi</small></button>
@@ -517,7 +517,7 @@
           <button type="button" class="btn btn-secondary" id="btnUseCode">Use Code</button>
         </div>
 
-        <p class="muted-note" style="margin: 12px 0 0;">Tip: Point your camera at any product barcode or ShelfGuard sticker, upload a photo, or paste the barcode above.</p>
+        <p class="muted-note" style="margin: 12px 0 0;">Tip: Point your camera at any product barcode or ExpiryClock sticker, upload a photo, or paste the barcode above.</p>
       </div>
     </div>
   </div>
@@ -637,7 +637,7 @@
         <button type="button" class="close-btn" data-close="stickerModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="muted-note" id="stickerModalSubtitle">Print and attach a scannable label to containers, medicine boxes, or shop shelves. Scanning it auto-fills item details in ShelfGuard.</p>
+        <p class="muted-note" id="stickerModalSubtitle">Print and attach a scannable label to containers, medicine boxes, or shop shelves. Scanning it auto-fills item details in ExpiryClock.</p>
         <div class="form-grid">
           <div class="form-group">
             <label for="stkName">Item Name *</label>
@@ -699,7 +699,7 @@
           <button type="button" class="btn btn-secondary" id="btnPrintSticker">🖨️ Print Sticker</button>
         </div>
         <div class="sticker-saved-image hidden" id="stkSavedImgWrap">
-          <img id="stkSavedImg" alt="ShelfGuard Sticker PNG" />
+          <img id="stkSavedImg" alt="ExpiryClock Sticker PNG" />
           <small class="muted-note" id="stkSavedImgHint">Long press image to Save or Share on phone.</small>
         </div>
       </div>
@@ -992,11 +992,11 @@
   <div class="modal hidden" id="rateAppModal" role="dialog" aria-modal="true" aria-labelledby="rateAppTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="rateAppTitle">⭐ Rate ShelfGuard</h2>
+        <h2 id="rateAppTitle">⭐ Rate ExpiryClock</h2>
         <button type="button" class="close-btn" data-close="rateAppModal">&times;</button>
       </div>
       <div class="modal-body export-modal-body">
-        <p class="muted-note" style="margin:0;">How helpful is ShelfGuard for tracking your home or shop expiry dates?</p>
+        <p class="muted-note" style="margin:0;">How helpful is ExpiryClock for tracking your home or shop expiry dates?</p>
         <div class="rating-stars" id="ratingStarsGroup" role="radiogroup" aria-label="Star rating">
           <button type="button" class="star-btn" data-star="1" aria-label="1 star">★</button>
           <button type="button" class="star-btn" data-star="2" aria-label="2 stars">★</button>
@@ -1021,12 +1021,12 @@
   <div class="modal hidden" id="proUpgradeModal" role="dialog" aria-modal="true" aria-labelledby="proUpgradeTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="proUpgradeTitle">👑 ShelfGuard Pro — Ad-Free</h2>
+        <h2 id="proUpgradeTitle">👑 ExpiryClock Pro — Ad-Free</h2>
         <button type="button" class="close-btn" data-close="proUpgradeModal">&times;</button>
       </div>
       <div class="modal-body export-modal-body">
         <div class="pro-active-banner hidden" id="proActiveBanner">
-          <strong>👑 ShelfGuard Pro is Active!</strong>
+          <strong>👑 ExpiryClock Pro is Active!</strong>
           <small>All ads are turned off for your account.</small>
         </div>
 
@@ -1275,8 +1275,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=73" defer></script>
-  <script src="./cloud.js?v=73" defer></script>
-  <script src="./app.js?v=73" defer></script>
+  <script src="./config.js?v=74" defer></script>
+  <script src="./cloud.js?v=74" defer></script>
+  <script src="./app.js?v=74" defer></script>
 </body>
 </html>

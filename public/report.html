@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="ShelfGuard Report" />
-  <title>ShelfGuard — Excel Report Viewer</title>
+  <meta name="apple-mobile-web-app-title" content="ExpiryClock Report" />
+  <title>ExpiryClock — Excel Report Viewer</title>
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <style>
@@ -189,9 +189,9 @@
 <body>
   <header class="viewer-header">
     <div class="viewer-brand">
-      <img src="./icon.svg" alt="ShelfGuard" />
+      <img src="./icon.svg" alt="ExpiryClock" />
       <div>
-        <h1 class="viewer-title" id="reportTitle">ShelfGuard Excel Report</h1>
+        <h1 class="viewer-title" id="reportTitle">ExpiryClock Excel Report</h1>
         <span class="viewer-sub" id="reportSubtitle">Loading workbook...</span>
       </div>
     </div>
@@ -395,7 +395,7 @@
         const supaUrl = String(cfg.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 
         if (!fileParam || !/^[a-zA-Z0-9._-]+$/.test(fileParam) || !supaUrl) {
-          statusCard.textContent = 'Invalid or missing report link. Generate a fresh link from ShelfGuard.';
+          statusCard.textContent = 'Invalid or missing report link. Generate a fresh link from ExpiryClock.';
           return;
         }
 

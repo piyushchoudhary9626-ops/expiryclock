@@ -1,4 +1,4 @@
-name: Build ShelfGuard Android APK
+name: Build ExpiryClock Android APK
 
 on:
   workflow_dispatch:
@@ -59,22 +59,22 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           mkdir -p ../dist-apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../dist-apk/ShelfGuard.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist-apk/ExpiryClock.apk
 
-      - name: Upload ShelfGuard APK Artifact
+      - name: Upload ExpiryClock APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShelfGuard-Android-APK
-          path: dist-apk/ShelfGuard.apk
+          name: ExpiryClock-Android-APK
+          path: dist-apk/ExpiryClock.apk
 
       - name: Publish Direct Download Release (latest-apk)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view latest-apk >/dev/null 2>&1; then
-            gh release upload latest-apk dist-apk/ShelfGuard.apk --clobber
+            gh release upload latest-apk dist-apk/ExpiryClock.apk --clobber
           else
-            gh release create latest-apk dist-apk/ShelfGuard.apk \
-              --title "ShelfGuard Android APK (Live Auto-Update)" \
+            gh release create latest-apk dist-apk/ExpiryClock.apk \
+              --title "ExpiryClock Android APK (Live Auto-Update)" \
               --notes "Installable Android APK synced live with https://piyushchoudhary9626-ops.github.io/shelfguard/. Updates pushed to GitHub Pages appear automatically inside the app."
           fi

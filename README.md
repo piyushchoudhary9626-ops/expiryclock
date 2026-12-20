@@ -1,4 +1,4 @@
-# ShelfGuard — Smart QR & Barcode Expiry Reminder
+# ExpiryClock — Smart QR & Barcode Expiry Reminder
 
 A mobile-first PWA and Node.js app with **Sign Up / Log In onboarding**, separate **Home / Personal** and **Shop / Business** accounts, and an **automatic expiry notification scheduler**.
 
