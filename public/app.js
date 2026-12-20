@@ -262,6 +262,7 @@
     return window.ShelfGuardCloud ? window.ShelfGuardCloud.getConfig().backendUrl : '';
   }
 
+  let syncChain = Promise.resolve();
   async function saveStore(syncRemote = true) {
     const acct = getActiveAccount();
     if (acct && acct.pin) {
@@ -270,10 +271,14 @@
     }
     const safeStore = sanitizeStoreForStorage(store);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(safeStore));
-    const saveRemoteWork = async () => {
-      if (cloudEnabled() && acct && acct.pinHash && !String(acct.id).startsWith('demo_')) {
+    if (!syncRemote) return;
+
+    const pushRemote = async () => {
+      const latestAcct = getActiveAccount();
+      const latestSafe = sanitizeStoreForStorage(store);
+      if (cloudEnabled() && latestAcct && latestAcct.pinHash && !String(latestAcct.id).startsWith('demo_')) {
         try {
-          await window.ShelfGuardCloud.syncAccount(acct, { pinHash: acct.pinHash });
+          await window.ShelfGuardCloud.syncAccount(latestAcct, { pinHash: latestAcct.pinHash });
         } catch {
           // Offline fallback continues via localStorage
         }
@@ -284,16 +289,16 @@
           await fetch(`${apiBase()}/api/store`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(safeStore),
+            body: JSON.stringify(latestSafe),
           });
         } catch {
           // Static hosting or offline mode uses localStorage seamlessly
         }
       }
     };
-    if (syncRemote) {
-      await saveRemoteWork();
-    }
+
+    syncChain = syncChain.then(pushRemote, pushRemote);
+    await syncChain;
   }
 
   async function fetchServerStatusAndHydrate() {
@@ -312,18 +317,21 @@
       serverHealth = { online: false, whatsappCloudConfigured: false, webhookConfigured: false, razorpayConfigured: false };
     }
 
-    try {
-      const res = await fetch(`${apiBase()}/api/store`);
-      if (!res.ok) return;
-      const remote = normalizeStore(await res.json());
-      if (remote.users.length > 0 && store.users.length === 0) {
-        store = remote;
-        await ensureUserPinHashes();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStoreForStorage(store)));
-        render();
+    if (!cloudEnabled()) {
+      try {
+        const res = await fetch(`${apiBase()}/api/store`);
+        if (res.ok) {
+          const remote = normalizeStore(await res.json());
+          if (remote.users.length > 0 && store.users.length === 0) {
+            store = remote;
+            await ensureUserPinHashes();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeStoreForStorage(store)));
+            render();
+          }
+        }
+      } catch {
+        // Ignore when served without Node backend
       }
-    } catch {
-      // Ignore when served without Node backend
     }
 
     const active = getActiveAccount();
@@ -380,28 +388,35 @@
     $('deleteRecoveryError').classList.add('hidden');
   }
 
+  let isDeletingAccount = false;
   async function executeDeleteAccount(target, auth = {}) {
-    if (cloudEnabled() && !String(target.id).startsWith('demo_')) {
-      const res = await window.ShelfGuardCloud.deleteAccount(target.id, auth);
-      if (!res.ok && res.error !== 'NOT_FOUND') {
-        showToast('Cloud delete verification failed.');
-        return;
+    if (isDeletingAccount) return;
+    isDeletingAccount = true;
+    try {
+      if (cloudEnabled() && !String(target.id).startsWith('demo_')) {
+        const res = await window.ShelfGuardCloud.deleteAccount(target.id, auth);
+        if (!res.ok && res.error !== 'NOT_FOUND') {
+          showToast('Cloud delete verification failed.');
+          return;
+        }
       }
+      store.users = store.users.filter((u) => u.id !== target.id);
+      if (store.activeUserId === target.id) {
+        store.activeUserId = null;
+      }
+      if (selectedLoginUserId === target.id) {
+        selectedLoginUserId = null;
+      }
+      pendingDeleteUserId = null;
+      saveStore();
+      closeModal('deleteAccountModal');
+      closeModal('settingsModal');
+      closeModal('accountModal');
+      render();
+      showToast(`Deleted account "${target.accountName}".`);
+    } finally {
+      isDeletingAccount = false;
     }
-    store.users = store.users.filter((u) => u.id !== target.id);
-    if (store.activeUserId === target.id) {
-      store.activeUserId = null;
-    }
-    if (selectedLoginUserId === target.id) {
-      selectedLoginUserId = null;
-    }
-    pendingDeleteUserId = null;
-    saveStore();
-    closeModal('deleteAccountModal');
-    closeModal('settingsModal');
-    closeModal('accountModal');
-    render();
-    showToast(`Deleted account "${target.accountName}".`);
   }
 
   function deleteAccountById(userId) {
@@ -5040,18 +5055,17 @@
     $('btnSaveAndNext').addEventListener('click', () => handleSaveItem(true));
 
     $('btnConfirmSoldAction').addEventListener('click', () => {
+      const fn = pendingConfirmAction;
+      const soldCtx = pendingSoldAction;
+      pendingConfirmAction = null;
+      pendingSoldAction = null;
       closeModal('confirmSoldModal');
-      if (typeof pendingConfirmAction === 'function') {
-        const fn = pendingConfirmAction;
-        pendingConfirmAction = null;
-        pendingSoldAction = null;
+      if (typeof fn === 'function') {
         fn();
         return;
       }
-      if (pendingSoldAction) {
-        const { id, outcome } = pendingSoldAction;
-        pendingSoldAction = null;
-        markFinished(id, outcome);
+      if (soldCtx) {
+        markFinished(soldCtx.id, soldCtx.outcome);
       }
     });
 
@@ -5298,20 +5312,29 @@
       const f = e.target.files[0];
       handleImportFileSelect(f);
     });
+    let isImportingItems = false;
     $('btnConfirmImportItems').addEventListener('click', async () => {
+      if (isImportingItems) return;
       const acct = getActiveAccount();
       if (!acct || pendingImportedItems.length === 0) return;
-      acct.items = [...pendingImportedItems, ...acct.items];
-      const importedCount = pendingImportedItems.length;
-      pendingImportedItems = [];
-      await saveStore();
-      closeModal('importItemsModal');
-      activeFilter = 'all';
-      activeCategoryFilter = 'all';
-      currentPage = 1;
-      render();
-      runAutoExpiryEngine();
-      showToast(`Imported ${importedCount} item(s) into ${acct.accountName}!`);
+      isImportingItems = true;
+      $('btnConfirmImportItems').disabled = true;
+      try {
+        acct.items = [...pendingImportedItems, ...acct.items];
+        const importedCount = pendingImportedItems.length;
+        pendingImportedItems = [];
+        const syncP = saveStore();
+        closeModal('importItemsModal');
+        activeFilter = 'all';
+        activeCategoryFilter = 'all';
+        currentPage = 1;
+        render();
+        runAutoExpiryEngine();
+        showToast(`Imported ${importedCount} item(s) into ${acct.accountName}!`);
+        await syncP.catch(() => {});
+      } finally {
+        isImportingItems = false;
+      }
     });
 
     document.querySelectorAll('#ratingStarsGroup .star-btn').forEach((btn) => {
