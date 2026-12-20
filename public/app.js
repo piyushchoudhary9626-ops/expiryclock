@@ -741,7 +741,7 @@
     const shop = acct.type === 'shop';
     const container = $('itemsList');
     const empty = $('emptyState');
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
 
     let rows = [];
     if (activeFilter === 'history') {
@@ -754,11 +754,14 @@
     }
 
     if (q) {
-      rows = rows.filter((entry) => {
-        const obj = activeFilter === 'history' ? entry : entry.item;
-        const hay = `${obj.name} ${obj.category} ${obj.code || ''} ${obj.batch || ''} ${obj.rack || ''}`.toLowerCase();
-        return hay.includes(q);
-      });
+      rows = rows
+        .map((entry, idx) => {
+          const obj = activeFilter === 'history' ? entry : entry.item;
+          return { entry, idx, score: smartSearchScore(obj, q) };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+        .map((x) => x.entry);
     }
 
     // Build dynamic category filter counts for the current list
@@ -5588,11 +5591,19 @@
     // Voice Search & Voice Item Entry
     $('btnVoiceSearch').addEventListener('click', () => {
       startVoiceInput({
+        mode: 'search',
         buttonEl: $('btnVoiceSearch'),
         fallbackInputEl: $('searchInput'),
+        onInterim: (partial) => {
+          const liveTerm = cleanVoiceSearchQuery(partial);
+          if (!liveTerm) return;
+          $('searchInput').value = liveTerm;
+          searchQuery = liveTerm;
+          currentPage = 1;
+          renderList();
+        },
         onResult: (transcript) => {
-          const parsed = parseVoiceItemSpeech(transcript);
-          const term = parsed.name || transcript.trim();
+          const term = cleanVoiceSearchQuery(transcript) || transcript.trim();
           $('searchInput').value = term;
           searchQuery = term;
           currentPage = 1;
@@ -6216,20 +6227,347 @@
     render();
   }
 
-  function parseVoiceItemSpeech(transcript, refDate = todayLocal()) {
-    const raw = String(transcript || '').trim();
-    const out = { name: '', expiryDate: '', price: '', qty: '', unit: 'pcs' };
-    if (!raw) return out;
-
-    // 0. Normalize ALL Indian Unicode script digits (Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam) -> 0-9
+  /** Normalize Indian Unicode script digits (0x0966..0x0D6F blocks) to ASCII 0-9. */
+  function normalizeIndicDigits(str) {
     const digitScripts = [0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66];
-    let work = raw.replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/g, (ch) => {
+    return String(str || '').replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/g, (ch) => {
       const code = ch.charCodeAt(0);
       for (const base of digitScripts) {
         if (code >= base && code <= base + 9) return String(code - base);
       }
       return ch;
     });
+  }
+
+  /** Transliterate all 9 Indian Unicode script blocks (Devanagari..Malayalam) into phonetic Latin. */
+  function indicToLatin(str) {
+    const SCRIPTS = [0x0900, 0x0980, 0x0A00, 0x0A80, 0x0B00, 0x0B80, 0x0C00, 0x0C80, 0x0D00];
+    const IND_VOWELS = {
+      0x05: 'a', 0x06: 'a', 0x07: 'i', 0x08: 'i', 0x09: 'u', 0x0A: 'u', 0x0B: 'ri',
+      0x0D: 'e', 0x0E: 'e', 0x0F: 'e', 0x10: 'ai', 0x11: 'o', 0x12: 'o', 0x13: 'o', 0x14: 'au',
+    };
+    const CONSONANTS = {
+      0x15: 'k', 0x16: 'kh', 0x17: 'g', 0x18: 'gh', 0x19: 'ng',
+      0x1A: 'ch', 0x1B: 'chh', 0x1C: 'j', 0x1D: 'jh', 0x1E: 'ny',
+      0x1F: 't', 0x20: 'th', 0x21: 'd', 0x22: 'dh', 0x23: 'n',
+      0x24: 't', 0x25: 'th', 0x26: 'd', 0x27: 'dh', 0x28: 'n', 0x29: 'n',
+      0x2A: 'p', 0x2B: 'f', 0x2C: 'b', 0x2D: 'bh', 0x2E: 'm',
+      0x2F: 'y', 0x30: 'r', 0x31: 'r', 0x32: 'l', 0x33: 'l', 0x34: 'l', 0x35: 'v',
+      0x36: 'sh', 0x37: 'sh', 0x38: 's', 0x39: 'h',
+      0x58: 'q', 0x59: 'kh', 0x5A: 'g', 0x5B: 'z', 0x5C: 'r', 0x5D: 'rh', 0x5E: 'f', 0x5F: 'y',
+    };
+    const MATRAS = {
+      0x3E: 'a', 0x3F: 'i', 0x40: 'i', 0x41: 'u', 0x42: 'u', 0x43: 'ri', 0x44: 'ri',
+      0x45: 'e', 0x46: 'e', 0x47: 'e', 0x48: 'ai', 0x49: 'o', 0x4A: 'o', 0x4B: 'o', 0x4C: 'au',
+    };
+    const NUKTA_MAP = { j: 'z', d: 'r', dh: 'rh', p: 'f', b: 'f' };
+
+    const chars = Array.from(normalizeIndicDigits(str));
+    let out = '';
+    let pendingSchwa = false;
+
+    const flushSchwa = (keep) => {
+      if (pendingSchwa) {
+        if (keep) out += 'a';
+        pendingSchwa = false;
+      }
+    };
+
+    for (let i = 0; i < chars.length; i++) {
+      const code = chars[i].charCodeAt(0);
+      let base = -1;
+      for (const b of SCRIPTS) {
+        if (code >= b && code <= b + 0x7F) { base = b; break; }
+      }
+      if (base === -1) {
+        flushSchwa(false);
+        out += chars[i].toLowerCase();
+        continue;
+      }
+      const off = code - base;
+      if (CONSONANTS[off]) {
+        flushSchwa(true);
+        out += CONSONANTS[off];
+        pendingSchwa = true;
+      } else if (off === 0x3C) {
+        // Nukta modifies preceding consonant without adding schwa
+        for (const [k, v] of Object.entries(NUKTA_MAP)) {
+          if (out.endsWith(k)) {
+            out = out.slice(0, -k.length) + v;
+            break;
+          }
+        }
+      } else if (off === 0x4D) {
+        pendingSchwa = false; // Virama / halant suppresses inherent vowel
+      } else if (MATRAS[off]) {
+        pendingSchwa = false;
+        out += MATRAS[off];
+      } else if (IND_VOWELS[off]) {
+        flushSchwa(false);
+        out += IND_VOWELS[off];
+      } else if (off === 0x01 || off === 0x02 || off === 0x70) {
+        flushSchwa(false);
+        out += 'n';
+      } else if (off === 0x71) {
+        pendingSchwa = false; // Gurmukhi addak
+      } else if (off === 0x03) {
+        flushSchwa(false);
+      } else {
+        flushSchwa(false);
+      }
+    }
+    flushSchwa(false);
+    return out;
+  }
+
+  /** Fold common Indian/English phonetic variations into a comparable skeleton. */
+  function phoneticSkeleton(word) {
+    let w = indicToLatin(word)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    if (!w) return '';
+    w = w
+      .replace(/ph/g, 'f')
+      .replace(/ks|x/g, 'x')
+      .replace(/ck|qu|q/g, 'k')
+      .replace(/c(?=[aouklrt])/g, 'k')
+      .replace(/c(?=[eiy])/g, 's')
+      .replace(/v/g, 'w')
+      .replace(/z/g, 'j')
+      .replace(/sh/g, 's')
+      .replace(/bh/g, 'b')
+      .replace(/dh/g, 'd')
+      .replace(/gh/g, 'g')
+      .replace(/kh/g, 'k')
+      .replace(/th/g, 't')
+      .replace(/([a-z])\1+/g, '$1')
+      .replace(/oyal|ayil|oy|oi/g, 'oil')
+      .replace(/ea|iya|ia/g, 'ia')
+      .replace(/ee|ii|iy/g, 'i')
+      .replace(/oo|ou/g, 'u')
+      .replace(/ai|ae|ei|ey/g, 'e');
+    return w;
+  }
+
+  function editDistanceBounded(a, b, maxDist) {
+    if (a === b) return 0;
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+    let prev = Array.from({ length: lb + 1 }, (_, j) => j);
+    for (let i = 1; i <= la; i++) {
+      const curr = [i];
+      let rowMin = i;
+      for (let j = 1; j <= lb; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        curr.push(val);
+        if (val < rowMin) rowMin = val;
+      }
+      if (rowMin > maxDist) return maxDist + 1;
+      prev = curr;
+    }
+    return prev[lb];
+  }
+
+  const SEARCH_SYNONYM_GROUPS = [
+    ['oil', 'tel', 'तेल', 'నూనె', 'எண்ணெய்', 'तेल', 'તેલ', 'তেল', 'ಎಣ್ಣೆ', 'എണ്ണ', 'ਤੇਲ', 'aayil', 'oilu'],
+    ['mustard', 'sarson', 'sarso', 'rai', 'सरसों', 'सरसो', 'राई', 'ఆవాలు', 'கடுகு', 'मोहरी', 'રાઈ', 'সরিষা', 'ಸಾಸಿವೆ', 'കടുക്', 'ਸਰ੍ਹੋਂ'],
+    ['coconut', 'nariyal', 'नारियल', 'కొబ్బరి', 'தேங்காய்', 'खोबरे', 'નાળિયેર', 'নারকেল', 'ತೆಂಗಿನಕಾಯಿ', 'തേങ്ങ', 'ਨਾਰੀਅਲ'],
+    ['milk', 'doodh', 'dudh', 'दूध', 'పాలు', 'பால்', 'दुध', 'દૂધ', 'দুধ', 'ಹಾಲು', 'പാൽ', 'ਦੁੱਧ', 'dairy', 'paal', 'palu'],
+    ['curd', 'dahi', 'yogurt', 'yoghurt', 'दही', 'పెరుగు', 'தயிர்', 'दही', 'દહીં', 'দই', 'ಮೊಸರು', 'തൈര്', 'ਦਹੀਂ'],
+    ['ghee', 'tuup', 'ghrita', 'घी', 'నెయ్యి', 'நெய்', 'तूप', 'ઘી', 'ঘি', 'ತುಪ್ಪ', 'നെയ്യ്', 'ਘਿਓ'],
+    ['butter', 'makhan', 'makkhan', 'मक्खन', 'माखन', 'వెண்ணெய்', 'வெண்ணெய்', 'लोणी', 'માખણ', 'মাখন', 'ಬೆಣ್ಣೆ', 'വെണ്ണ', 'ਮੱਖਣ'],
+    ['paneer', 'panir', 'cheese', 'पनीर', 'పనీర్', 'பன்னீர்', 'पनीर', 'પનીર', 'পনির', 'ಪನೀರ್', 'പനീർ', 'ਪਨੀਰ'],
+    ['rice', 'chawal', 'chaval', 'चावल', 'బియ్యం', 'బియ్యము', 'அரிசி', 'तांदूळ', 'चोखा', 'ચોખા', 'চাল', 'ಅಕ್ಕಿ', 'അരി', 'ਚੌਲ', 'chokha'],
+    ['flour', 'atta', 'aata', 'maida', 'gehun', 'wheat', 'आटा', 'मैदा', 'गेहूं', 'పిండి', 'గోధుమ', 'மாவு', 'कणीक', 'લોટ', 'আটা', 'ময়দা', 'ಹಿಟ್ಟು', 'മാവ്', 'ਆਟਾ'],
+    ['sugar', 'cheeni', 'chini', 'shakkar', 'चीनी', 'शक्कर', 'చక్కెర', 'పంచదార', 'சர்க்கரை', 'साखर', 'ખાંડ', 'চিনি', 'ಸಕ್ಕರೆ', 'പഞ്ചസാര', 'ਖੰਡ'],
+    ['salt', 'namak', 'नमक', 'ఉప్పు', 'உப்பு', 'मीठ', 'મીઠું', 'নুন', 'লবণ', 'ಉಪ್ಪು', 'ഉപ്പ്', 'ਨਮਕ'],
+    ['bread', 'pav', 'roti', 'bakery', 'ब्रेड', 'पाव', 'రోటీ', 'రొట్టె', 'ரொட்டி', 'पाव', 'બ્રેડ', 'পাউরুটি', 'ಬ್ರೆಡ್', 'ബ്രെഡ്', 'ਬ੍ਰੈੱਡ'],
+    ['biscuit', 'biscuits', 'cookie', 'cookies', 'बिस्कुट', 'बिस्किट', 'బిస్కెట్', 'பிஸ்கட்', 'બિસ્કિટ', 'বিস্কুট', 'ಬಿಸ್ಕತ್', 'ബിസ്കറ്റ്', 'ਬਿਸਕੁਟ'],
+    ['tea', 'chai', 'चाय', 'టీ', 'தேநீர்', 'चहा', 'ચા', 'চা', 'ಚಹಾ', 'ചായ', 'ਚਾਹ'],
+    ['coffee', 'kafi', 'कॉफी', 'కాఫీ', 'காபி', 'कॉफी', 'કોફી', 'কফি', 'ಕಾಫಿ', 'കാപ്പി', 'ਕੌਫੀ'],
+    ['dal', 'daal', 'lentil', 'pulses', 'दाल', 'పప్పు', 'பருப்பு', 'डाळ', 'દાળ', 'ডাল', 'ಬೇಳೆ', 'പരിപ്പ്', 'ਦਾਲ'],
+    ['spice', 'spices', 'masala', 'मसाला', 'मसाले', 'మసాలా', 'மசாலா', 'मिरची', 'મસાલા', 'মশলা', 'ಮಸಾಲೆ', 'മസാല', 'ਮਸਾਲਾ'],
+    ['turmeric', 'haldi', 'हल्दी', 'పసుపు', 'மஞ்சள்', 'हळद', 'હળદર', 'হলুদ', 'ಅರಿಶಿನ', 'മഞ്ഞൾ', 'ਹਲਦੀ'],
+    ['chilli', 'mirch', 'mirchi', 'मिर्च', 'मिर्ची', 'మిరప', 'మిర్చి', 'மிளகாய்', 'मिरची', 'મરચું', 'লঙ্কা', 'ಮೆಣಸಿನಕಾಯಿ', 'മുളക്', 'ਮਿਰਚ'],
+    ['medicine', 'medicines', 'med', 'tablet', 'tablets', 'pill', 'pills', 'dawai', 'dawa', 'दवाई', 'दवा', 'गोली', 'गोलियां', 'औषध', 'మందు', 'మందులు', 'మాత్ర', 'மருந்து', 'மாத்திரை', 'દવા', 'ગોળી', 'ওষুধ', 'ಔಷಧಿ', 'മരുന്ന്', 'ਦਵਾਈ', 'ਗੋਲੀ'],
+    ['syrup', 'tonic', 'सिरप', 'टॉनिक', 'సిరప్', 'சிரப்', 'સિરપ', 'সিরাপ', 'ಸಿರಪ್', 'സിറപ്പ്', 'ਸਿਰਪ'],
+    ['soap', 'sabun', 'साबुन', 'సబ్బు', 'சோப்பு', 'साबण', 'સાબુ', 'সাবান', 'ಸಾಬೂನು', 'സോപ്പ്', 'ਸਾਬਣ'],
+    ['shampoo', 'शैंपू', 'शैम्पू', 'షాంపూ', 'ஷாம்பு', 'શેમ્પૂ', 'শ্যাম্পু', 'ಶಾಂಪೂ', 'ഷാംപൂ', 'ਸ਼ੈਂਪੂ'],
+    ['toothpaste', 'paste', 'manjan', 'टूथपेस्ट', 'मंजन', 'पेस्ट', 'పేస్ట్', 'பற்பசை', 'पेस्ट', 'ટૂથપેસ્ટ', 'টুথপেস্ট', 'ಪೇಸ್ಟ್', 'പേസ്റ്റ്', 'ਟੂਥਪੇਸਟ'],
+    ['wax', 'vaiks', 'वैक्स', 'वॅक्स', 'వ్యాక్స్', 'வேக்ஸ்', 'વેક્સ', 'ভ্যাক্স', 'ವ್ಯಾಕ್ಸ್', 'വാക്സ്', 'ਵੈਕਸ'],
+    ['water', 'pani', 'paani', 'पानी', 'నీళ్ళు', 'నీరు', 'தண்ணீர்', 'પાણી', 'জল', 'ನೀರು', 'വെള്ളം', 'ਪਾਣੀ'],
+    ['juice', 'ras', 'जूस', 'रस', 'జ్యూస్', 'ஜூஸ்', 'જ્યુસ', 'জুস', 'ಜ್ಯೂಸ್', 'ജ്യൂസ്', 'ਜੂਸ'],
+    ['onion', 'pyaz', 'pyaaz', 'kanda', 'प्याज', 'कांदा', 'ఉల్లిపాయ', 'வெங்காயம்', 'ડુંગળી', 'পেঁয়াজ', 'ಈರುಳ್ಳಿ', 'ഉള്ളി', 'ਪਿਆਜ਼'],
+    ['potato', 'aloo', 'alu', 'batata', 'आलू', 'बटाटा', 'బంగాళాదుంప', 'உருளைக்கிழங்கு', 'બટાકા', 'আলু', 'ಆಲೂಗಡ್ಡೆ', 'ഉരുളക്കിഴങ്ങ്', 'ਆਲੂ'],
+    ['tomato', 'tamatar', 'टमाटर', 'టమాటా', 'தக்காளி', 'ટોમેટા', 'টমেটো', 'ಟೊಮೆಟೊ', 'തക്കാളി', 'ਟਮਾਟਰ'],
+    ['egg', 'eggs', 'anda', 'ande', 'अंडा', 'अंडे', 'గుడ్డు', 'గుడ్లు', 'முட்டை', 'ઈંડા', 'ডিম', 'ಮೊಟ್ಟೆ', 'മുട്ട', 'ਆਂਡਾ'],
+    ['detergent', 'surf', 'washing', 'सर्फ', 'डिटर्जेंट', 'డిటర్జెంట్', 'சர்ப்', 'ડિટર્જન્ટ', 'ডিটারজেন্ট', 'ಡಿಟರ್ಜೆಂಟ್', 'ഡിറ്റർജന്റ്', 'ਸਰਫ਼'],
+  ];
+
+  const SEARCH_SYNONYM_INDEX = (() => {
+    const idx = new Map();
+    SEARCH_SYNONYM_GROUPS.forEach((group, groupId) => {
+      for (const word of group) {
+        for (const variant of [word.toLowerCase(), phoneticSkeleton(word)]) {
+          if (!variant) continue;
+          if (!idx.has(variant)) idx.set(variant, new Set());
+          idx.get(variant).add(groupId);
+        }
+      }
+    });
+    return idx;
+  })();
+
+  const SEARCH_STOP_WORDS = new Set([
+    'a', 'an', 'the', 'of', 'for', 'and', 'or', 'ka', 'ki', 'ke', 'ko', 'se', 'me', 'wala', 'wali',
+    'search', 'find', 'show', 'filter', 'check', 'get', 'list',
+    'का', 'की', 'के', 'को', 'से', 'में', 'वाला', 'वाली', 'खोजो', 'दिखाओ', 'ढूंढो', 'बताओ', 'सर्च',
+    'వెతకండి', 'చూపించు', 'தேடு', 'காட்டு', 'शोधा', 'दाखवा', 'શોધો', 'બતાવો', 'খুঁজুন', 'দেখান',
+    'ಹುಡುಕಿ', 'ತೋರಿಸಿ', 'തിരയുക', 'കാണിക്കുക', 'ਲੱਭੋ', 'ਦਿਖਾਓ',
+  ]);
+
+  function cleanVoiceSearchQuery(raw) {
+    let text = normalizeIndicDigits(raw)
+      .replace(/[₹"'`.,;:!?()[\]{}]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) return '';
+
+    // Collapse repeated consecutive words/phrases (e.g., "wax wax" -> "wax", "beard oil beard oil" -> "beard oil")
+    for (let pass = 0; pass < 3; pass++) {
+      const next = text
+        .replace(/\b([^\s]+(?:\s+[^\s]+){0,2})\s+\1\b/gi, '$1')
+        .replace(/(\S+(?:\s+\S+){0,2})\s+\1(?=\s|$)/gu, '$1');
+      if (next === text) break;
+      text = next;
+    }
+
+    const parts = text.split(/\s+/).filter(Boolean);
+    const filtered = parts.filter((w) => !SEARCH_STOP_WORDS.has(w.toLowerCase()));
+    const kept = filtered.length > 0 ? filtered : parts;
+
+    // Deduplicate repeated tokens while keeping spoken word order
+    const seen = new Set();
+    const unique = [];
+    for (const w of kept) {
+      const key = w.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(w);
+    }
+    return unique.join(' ').trim();
+  }
+
+  function tokenizeSearchField(text) {
+    return normalizeIndicDigits(text)
+      .toLowerCase()
+      .split(/[\s\-_\/,|.;:()]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+  }
+
+  function getSynonymGroupsForToken(rawToken, skeleton) {
+    const out = new Set();
+    for (const k of [rawToken.toLowerCase(), skeleton]) {
+      const hit = SEARCH_SYNONYM_INDEX.get(k);
+      if (hit) hit.forEach((id) => out.add(id));
+    }
+    return out;
+  }
+
+  function smartTokenMatchScore(qtRaw, qtSkel, qtSyns, hayEntries, hayNoSpace, isBarcodeQuery) {
+    let best = 0;
+    const ql = qtRaw.toLowerCase();
+
+    for (const h of hayEntries) {
+      if (h.raw === ql) { best = Math.max(best, 100); continue; }
+      if (h.raw.startsWith(ql) || (ql.length >= 3 && h.raw.includes(ql))) {
+        best = Math.max(best, h.raw.startsWith(ql) ? 85 : 70);
+        continue;
+      }
+      // Cross-language synonym group hit (e.g. तेल / నూనె / oil)
+      if (qtSyns.size > 0) {
+        for (const id of qtSyns) {
+          if (h.syns.has(id)) {
+            best = Math.max(best, 80);
+            break;
+          }
+        }
+      }
+      if (!qtSkel || !h.skel) continue;
+      if (h.skel === qtSkel) {
+        best = Math.max(best, 78);
+        continue;
+      }
+      if (qtSkel.length >= 3 && (h.skel.startsWith(qtSkel) || qtSkel.startsWith(h.skel) && h.skel.length >= 4)) {
+        best = Math.max(best, 65);
+        continue;
+      }
+      if (qtSkel.length >= 3 && h.skel.length >= 3) {
+        const sameAnchor = h.skel[0] === qtSkel[0];
+        const maxDist = qtSkel.length >= 7 ? 2 : 1;
+        const allowShort = qtSkel.length >= 4 || (sameAnchor && h.skel[h.skel.length - 1] === qtSkel[qtSkel.length - 1]);
+        if (sameAnchor && allowShort && editDistanceBounded(qtSkel, h.skel, maxDist) <= maxDist) {
+          best = Math.max(best, 55);
+        }
+      }
+    }
+
+    if (best === 0 && !isBarcodeQuery && qtSkel.length >= 3 && hayNoSpace.includes(qtSkel)) {
+      best = 60;
+    }
+    return best;
+  }
+
+  function smartSearchScore(item, query) {
+    const cleaned = cleanVoiceSearchQuery(query);
+    if (!cleaned) return 1;
+
+    const hayRaw = `${item.name || ''} ${item.category || ''} ${item.code || ''} ${item.batch || ''} ${item.rack || ''}`.toLowerCase();
+    const qLower = cleaned.toLowerCase();
+
+    // Direct phrase match is top tier
+    if (String(item.name || '').toLowerCase() === qLower) return 1000;
+    if (hayRaw.includes(qLower)) return String(item.name || '').toLowerCase().includes(qLower) ? 900 : 750;
+
+    const qTokens = tokenizeSearchField(cleaned);
+    if (qTokens.length === 0) return 0;
+
+    const hayEntries = tokenizeSearchField(hayRaw).map((raw) => {
+      const skel = phoneticSkeleton(raw);
+      return { raw, skel, syns: getSynonymGroupsForToken(raw, skel) };
+    });
+    const hayNoSpace = phoneticSkeleton(hayRaw.replace(/\s+/g, ''));
+
+    let matchedCount = 0;
+    let totalScore = 0;
+    for (const qt of qTokens) {
+      const skel = phoneticSkeleton(qt);
+      const syns = getSynonymGroupsForToken(qt, skel);
+      const isBarcode = /^\d+$/.test(qt);
+      const s = smartTokenMatchScore(qt, skel, syns, hayEntries, hayNoSpace, isBarcode);
+      if (s > 0) {
+        matchedCount++;
+        totalScore += s;
+      }
+    }
+
+    // Require all meaningful query tokens to match cleanly (e.g. "beard oil" -> Beardo Oil, not Mustard Oil)
+    if (matchedCount === qTokens.length) {
+      return 500 + Math.round(totalScore / qTokens.length);
+    }
+    return 0;
+  }
+
+  function parseVoiceItemSpeech(transcript, refDate = todayLocal()) {
+    const raw = String(transcript || '').trim();
+    const out = { name: '', expiryDate: '', price: '', qty: '', unit: 'pcs' };
+    if (!raw) return out;
+
+    // 0. Normalize ALL Indian Unicode script digits -> 0-9
+    let work = normalizeIndicDigits(raw);
 
     work = work
       .replace(/₹\s*/g, '₹ ')
@@ -6459,17 +6797,21 @@
   }
 
   let activeVoiceSession = null;
-  async function startVoiceInput({ onResult, buttonEl, statusEl, fallbackInputEl }) {
+  let micPermissionPrimed = false;
+  async function startVoiceInput({ mode = 'entry', onResult, onInterim, buttonEl, statusEl, fallbackInputEl }) {
     if (activeVoiceSession) {
       activeVoiceSession.finishNow();
       return;
     }
 
-    // 1. Trigger native browser / WebView Microphone permission dialog upfront if available
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    const isSearchMode = mode === 'search';
+
+    // 1. Prime native browser / WebView Microphone permission once (no lag on repeat taps)
+    if (!micPermissionPrimed && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
+        micPermissionPrimed = true;
       } catch (permErr) {
         const isDenied = permErr?.name === 'NotAllowedError' || permErr?.name === 'PermissionDeniedError';
         const msg = isDenied
@@ -6498,13 +6840,17 @@
       return;
     }
 
+    const origPlaceholder = fallbackInputEl ? fallbackInputEl.placeholder : '';
     try {
       const rec = new SR();
       rec.lang = LANG_META[currentLang]?.locale || 'en-IN';
-      rec.continuous = true;
+      rec.continuous = !isSearchMode;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       if (buttonEl) buttonEl.classList.add('is-listening');
+      if (isSearchMode && fallbackInputEl) {
+        fallbackInputEl.placeholder = currentLang === 'hi' ? '🔴 बोलिए... (ऑटो सर्च होगा)' : '🔴 Listening... speak product name';
+      }
       if (statusEl) {
         const langMeta = LANG_META[currentLang] || LANG_META.en;
         statusEl.textContent = currentLang === 'hi'
@@ -6537,6 +6883,9 @@
         clearTimeout(silenceTimer);
         activeVoiceSession = null;
         if (buttonEl) buttonEl.classList.remove('is-listening');
+        if (isSearchMode && fallbackInputEl && origPlaceholder) {
+          fallbackInputEl.placeholder = origPlaceholder;
+        }
       };
 
       const finishNow = () => {
@@ -6563,6 +6912,13 @@
 
       activeVoiceSession = { finishNow, cancel };
 
+      rec.onspeechend = () => {
+        if (!settled && isSearchMode) {
+          clearTimeout(silenceTimer);
+          silenceTimer = setTimeout(finishNow, 250);
+        }
+      };
+
       rec.onresult = (evt) => {
         if (settled) return;
         const finals = [];
@@ -6576,11 +6932,18 @@
         }
         latestFinal = joinDedupSegments(finals);
         latestAny = joinDedupSegments(allSegs);
+        if (isSearchMode && onInterim && latestAny) {
+          onInterim(latestAny);
+        }
         if (statusEl && latestAny) {
           statusEl.textContent = `🔴 "${latestAny}"`;
         }
         clearTimeout(silenceTimer);
-        silenceTimer = setTimeout(finishNow, latestFinal ? 1900 : 2600);
+        if (isSearchMode) {
+          silenceTimer = setTimeout(finishNow, latestFinal ? 250 : 750);
+        } else {
+          silenceTimer = setTimeout(finishNow, latestFinal ? 1900 : 2600);
+        }
       };
 
       rec.onerror = (err) => {
@@ -6593,6 +6956,7 @@
         cleanup();
         let msg;
         if (err?.error === 'not-allowed' || err?.error === 'service-not-allowed') {
+          micPermissionPrimed = false;
           msg =
             currentLang === 'hi'
               ? 'वॉइस सेवा अनुमति नहीं मिली — फोन कीबोर्ड के 🎤 बटन से बोलकर लिखें।'
@@ -6620,6 +6984,9 @@
     } catch {
       activeVoiceSession = null;
       if (buttonEl) buttonEl.classList.remove('is-listening');
+      if (isSearchMode && fallbackInputEl && origPlaceholder) {
+        fallbackInputEl.placeholder = origPlaceholder;
+      }
       if (fallbackInputEl) fallbackInputEl.focus();
       showToast('Voice input unavailable — tap the 🎤 mic key on your phone keyboard.');
     }
