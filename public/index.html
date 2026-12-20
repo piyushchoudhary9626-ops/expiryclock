@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=71" />
+  <link rel="stylesheet" href="./styles.css?v=72" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -257,7 +257,15 @@
           <span class="stat-icon">💰</span>
         </div>
         <strong class="stat-value" id="statSaved">₹0</strong>
-        <span class="stat-hint" id="statSavedCount">0 items completed</span>
+        <span class="stat-hint" id="statSavedCount">0 items used</span>
+      </button>
+      <button type="button" class="stat-card stat-loss" id="statLossCard" data-filter="expired">
+        <div class="stat-head">
+          <span class="stat-label">Expired Loss</span>
+          <span class="stat-icon">📉</span>
+        </div>
+        <strong class="stat-value" id="statLoss">₹0</strong>
+        <span class="stat-hint" id="statLossCount">0 expired so far</span>
       </button>
     </section>
 
@@ -1267,8 +1275,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=71" defer></script>
-  <script src="./cloud.js?v=71" defer></script>
-  <script src="./app.js?v=71" defer></script>
+  <script src="./config.js?v=72" defer></script>
+  <script src="./cloud.js?v=72" defer></script>
+  <script src="./app.js?v=72" defer></script>
 </body>
 </html>

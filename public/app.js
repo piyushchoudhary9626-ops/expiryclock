@@ -620,21 +620,37 @@
       }
     }
 
-    const savedValue = acct.history
-      .filter((h) => h.outcome === 'used')
-      .reduce((acc, h) => acc + Number(h.price || 0) * Number(h.qty || 1), 0);
+    const savedList = acct.history.filter((h) => h.outcome === 'used');
+    const savedValue = Math.round(
+      savedList.reduce((acc, h) => acc + Number(h.price || 0) * Number(h.qty || 1), 0) * 100
+    ) / 100;
+    const removedExpiredList = acct.history.filter((h) => h.outcome === 'removed');
+    const pastLossValue = removedExpiredList.reduce((acc, h) => acc + Number(h.price || 0) * Number(h.qty || 1), 0);
+    const totalLossValue = Math.round((expiredValue + pastLossValue) * 100) / 100;
+    const totalLossCount = expiredCount + removedExpiredList.length;
 
     $('statSoon').textContent = String(soonCount);
     $('statExpired').textContent = String(expiredCount);
     $('statSafe').textContent = String(safeCount);
     $('statSaved').textContent = `₹${savedValue}`;
+    if ($('statLoss')) $('statLoss').textContent = `₹${totalLossValue}`;
+    if ($('statLossCount')) {
+      $('statLossCount').textContent = currentLang === 'hi'
+        ? `${totalLossCount} एक्सपायर से नुकसान`
+        : `${totalLossCount} expired so far`;
+    }
+    if ($('statLossCard')) {
+      $('statLossCard').dataset.filter = expiredCount > 0 ? 'expired' : 'history';
+    }
     $('statSoonHint').textContent = soonValue > 0
       ? (shop ? `Within ${defaultDays}d • ₹${soonValue} risk` : `Within ${defaultDays}d • ₹${soonValue} value`)
       : `Within ${defaultDays} days`;
     $('statExpiredHint').textContent = expiredValue > 0
       ? (shop ? `₹${expiredValue} loss risk` : `₹${expiredValue} expired`)
       : 'Needs attention';
-    $('statSavedCount').textContent = `${acct.history.length} items completed`;
+    $('statSavedCount').textContent = currentLang === 'hi'
+      ? `${savedList.length} ${shop ? 'बिके' : 'इस्तेमाल हुए'}`
+      : `${savedList.length} item${savedList.length === 1 ? '' : 's'} ${shop ? 'sold' : 'used'}`;
     $('alertCountBadge').textContent = String(soonCount + expiredCount);
 
     $('btnBulkClearExpired').classList.toggle('hidden', expiredCount === 0 || activeFilter === 'history');
@@ -5629,6 +5645,7 @@
       stat_expired: 'Expired',
       stat_safe: 'Fresh / Safe',
       stat_saved: 'Used / Saved',
+      stat_loss: 'Expired Loss',
       btn_scan: '📷 Scan QR / Barcode',
       btn_add: '➕ Add Item',
       btn_export: '📊 Export / Share Excel',
@@ -5680,6 +5697,7 @@
       stat_expired: 'एक्सपायर हो चुके',
       stat_safe: 'ताज़ा / सुरक्षित',
       stat_saved: 'बचत / इस्तेमाल',
+      stat_loss: 'कुल नुकसान',
       btn_scan: '📷 QR / बारकोड स्कैन',
       btn_add: '➕ नया आइटम',
       btn_export: '📊 एक्सेल शेयर करें',
@@ -5731,6 +5749,7 @@
       stat_expired: 'గడువు ముగిసినవి',
       stat_safe: 'తాజా / సురక్షితం',
       stat_saved: 'వాడినవి / పొదుపు',
+      stat_loss: 'నష్టం (గడువు ముగిసినవి)',
       btn_scan: '📷 QR / బార్‌కోడ్ స్కాన్',
       btn_add: '➕ వస్తువు జోడించు',
       btn_export: '📊 ఎక్సెల్ / షేర్',
@@ -5782,6 +5801,7 @@
       stat_expired: 'காலாவதியானவை',
       stat_safe: 'புதியது / பாதுகாப்பானது',
       stat_saved: 'பயன்படுத்தியது / சேமிப்பு',
+      stat_loss: 'காலாவதி இழப்பு',
       btn_scan: '📷 QR / பார்கோடு ஸ்கேன்',
       btn_add: '➕ பொருள் சேர்',
       btn_export: '📊 எக்சెల్ பகிர்',
@@ -5833,6 +5853,7 @@
       stat_expired: 'एक्सपायर झालेले',
       stat_safe: 'ताजे / सुरक्षित',
       stat_saved: 'वापरलेले / बचत',
+      stat_loss: 'एकूण नुकसान',
       btn_scan: '📷 QR / बारकोड स्कॅन',
       btn_add: '➕ वस्तू जोडा',
       btn_export: '📊 एक्सेल शेअर करा',
@@ -5884,6 +5905,7 @@
       stat_expired: 'એક્સપાયર થયેલ',
       stat_safe: 'તાજું / સુરક્ષિત',
       stat_saved: 'વપરાયેલ / બચત',
+      stat_loss: 'કુલ નુકસાન',
       btn_scan: '📷 QR / બારકોડ સ્કેન',
       btn_add: '➕ વસ્તુ ઉમેરો',
       btn_export: '📊 એક્સેલ શેર કરો',
@@ -5935,6 +5957,7 @@
       stat_expired: 'মেয়াদ শেষ',
       stat_safe: 'তাজা / নিরাপদ',
       stat_saved: 'ব্যবহৃত / সঞ্চয়',
+      stat_loss: 'মেয়াদোত্তীর্ণ ক্ষতি',
       btn_scan: '📷 QR / বারকোড স্ক্যান',
       btn_add: '➕ নতুন জিনিস',
       btn_export: '📊 এক্সেল শেয়ার করুন',
@@ -5986,6 +6009,7 @@
       stat_expired: 'ಅವಧಿ ಮುಗಿದಿದೆ',
       stat_safe: 'ತಾಜಾ / ಸುರಕ್ಷಿತ',
       stat_saved: 'ಬಳಸಿದ / ಉಳಿತಾಯ',
+      stat_loss: 'ಅವಧಿ ಮುಗಿದ ನಷ್ಟ',
       btn_scan: '📷 QR / ಬಾರ್‌ಕೋಡ್ ಸ್ಕ್ಯಾನ್',
       btn_add: '➕ ವಸ್ತು ಸೇರಿಸಿ',
       btn_export: '📊 ಎಕ್ಸೆಲ್ ಹಂಚಿಕೊಳ್ಳಿ',
@@ -6037,6 +6061,7 @@
       stat_expired: 'കാലാവധി കഴിഞ്ഞവ',
       stat_safe: 'സുരക്ഷിതം',
       stat_saved: 'ഉപയോഗിച്ചത് / ലാഭം',
+      stat_loss: 'കാലാവധി നഷ്ടം',
       btn_scan: '📷 QR / ബാർകോഡ് സ്കാൻ',
       btn_add: '➕ സാധനം ചേർക്കുക',
       btn_export: '📊 എക്സൽ ഷെയർ',
@@ -6088,6 +6113,7 @@
       stat_expired: 'ਐਕਸਪਾਇਰ ਹੋ ਚੁੱਕੇ',
       stat_safe: 'ਤਾਜ਼ਾ / ਸੁਰੱਖਿਅਤ',
       stat_saved: 'ਵਰਤਿਆ / ਬੱਚਤ',
+      stat_loss: 'ਕੁੱਲ ਨੁਕਸਾਨ',
       btn_scan: '📷 QR / ਬਾਰਕੋਡ ਸਕੈਨ',
       btn_add: '➕ ਨਵੀਂ ਚੀਜ਼',
       btn_export: '📊 ਐਕਸਲ ਸ਼ੇਅਰ ਕਰੋ',
@@ -6154,6 +6180,7 @@
     setSel('.stat-expired .stat-label', 'stat_expired');
     setSel('.stat-safe .stat-label', 'stat_safe');
     setSel('.stat-saved .stat-label', 'stat_saved');
+    setSel('.stat-loss .stat-label', 'stat_loss');
     setSel('.tab-btn[data-filter="all"]', 'tab_all');
     setSel('.tab-btn[data-filter="soon"]', 'tab_soon');
     setSel('.tab-btn[data-filter="expired"]', 'tab_expired');

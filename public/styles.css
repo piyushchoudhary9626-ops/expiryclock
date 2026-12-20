@@ -534,7 +534,7 @@ body {
 /* Summary KPI Cards */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -588,6 +588,7 @@ body {
 .stat-expired .stat-icon { background: var(--danger-soft); }
 .stat-safe .stat-icon { background: var(--ok-soft); }
 .stat-saved .stat-icon { background: var(--primary-soft); }
+.stat-loss .stat-icon { background: var(--danger-soft); }
 
 .stat-value {
   display: block;
@@ -608,6 +609,7 @@ body {
 .stat-expired .stat-value { color: var(--danger); }
 .stat-safe .stat-value { color: var(--ok); }
 .stat-saved .stat-value { color: var(--primary); }
+.stat-loss .stat-value { color: var(--danger); }
 
 /* Buttons */
 .btn {
@@ -2200,6 +2202,23 @@ body {
   .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 8px; }
   .stat-card { padding: 8px 10px; }
   .stat-hint { display: none; }
+  .stat-loss {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-color: #fecaca;
+    background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%);
+  }
+  .stat-loss .stat-head { gap: 6px; }
+  .stat-loss .stat-icon { order: -1; width: 26px; height: 26px; font-size: 0.85rem; }
+  .stat-loss .stat-value { margin: 0; font-size: 1.15rem; }
+  .stat-loss .stat-hint { display: block; font-size: 0.72rem; }
+  html.theme-dark .stat-loss {
+    background: linear-gradient(135deg, rgba(220, 38, 38, 0.14) 0%, var(--surface) 100%);
+    border-color: rgba(248, 113, 113, 0.35);
+  }
   .stat-value { font-size: 1.22rem; margin: 2px 0 0; }
   .form-grid { grid-template-columns: 1fr; }
   .action-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
