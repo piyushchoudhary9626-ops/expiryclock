@@ -41,11 +41,31 @@ function createDefaultStore() {
   };
 }
 
+function isValidWhatsappDigits(digits) {
+  const s = String(digits || '').replace(/\D/g, '');
+  if (!/^[1-9]\d{7,14}$/.test(s)) return false;
+  if (s.startsWith('91') && !/^91[6-9]\d{9}$/.test(s)) return false;
+  const sub = s.startsWith('91') ? s.slice(2) : s;
+  if (/^(\d)\1+$/.test(sub) || /(.)\1{6,}/.test(sub)) return false;
+  if (sub.length >= 9 && new Set(sub).size <= 2) return false;
+  return true;
+}
+
 function normalizeWhatsappDigits(raw) {
-  const digits = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
-  if (digits.length === 10 && /^[6-9]/.test(digits)) return `91${digits}`;
-  if (digits.length >= 10 && digits.length <= 15) return digits;
-  return String(raw || '').replace(/\D/g, '');
+  const trimmed = String(raw || '').trim();
+  const hasPlus = trimmed.startsWith('+');
+  const rawDigits = trimmed.replace(/\D/g, '');
+  if (!rawDigits) return '';
+  if (hasPlus) {
+    return isValidWhatsappDigits(rawDigits) ? rawDigits : '';
+  }
+  const noZero = rawDigits.replace(/^0+/, '');
+  const local = noZero.length === 12 && noZero.startsWith('91') ? noZero.slice(2) : noZero;
+  if (/^[6-9]\d{9}$/.test(local)) {
+    const full = `91${local}`;
+    return isValidWhatsappDigits(full) ? full : '';
+  }
+  return '';
 }
 
 function ensureStore() {

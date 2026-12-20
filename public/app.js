@@ -95,7 +95,7 @@
   function normalizeUser(u) {
     const type = u?.type === 'shop' ? 'shop' : 'home';
     const rawWa = String(u?.whatsappNumber || '');
-    const cleanWa = normalizeWhatsapp(rawWa) || rawWa.replace(/\D/g, '');
+    const cleanWa = normalizeWhatsappLookup(rawWa) || rawWa.replace(/\D/g, '');
     const normalized = {
       id: String(u?.id || `usr_${Date.now()}`),
       type,
@@ -182,14 +182,119 @@
   }
 
   // ---------- Phone Normalization & Validation ----------
+  function isObviousFakePhone(digitsStr) {
+    const s = String(digitsStr || '').replace(/\D/g, '');
+    if (!s || s.length < 7) return true;
+    // Block all-identical digits (2222222222, 9999999999) and 7+ consecutive repeated digits
+    if (/^(\d)\1+$/.test(s) || /(.)\1{6,}/.test(s)) return true;
+    // Block very low-entropy alternating/repeated patterns (e.g. 9898989898, 9999988888)
+    if (s.length >= 9 && new Set(s).size <= 2) return true;
+    // Block long ascending/descending sequences (>= 7 consecutive +1 or -1 steps, e.g. 9876543210)
+    let asc = 1;
+    let desc = 1;
+    for (let i = 1; i < s.length; i++) {
+      const prev = s.charCodeAt(i - 1) - 48;
+      const curr = s.charCodeAt(i) - 48;
+      asc = curr === (prev + 1) % 10 ? asc + 1 : 1;
+      desc = prev === (curr + 1) % 10 ? desc + 1 : 1;
+      if (asc >= 8 || desc >= 8) return true;
+    }
+    return false;
+  }
+
+  function validateWhatsappInput(raw, isHi = false) {
+    const trimmed = String(raw || '').trim();
+    const hasPlus = trimmed.startsWith('+');
+    const rawDigits = trimmed.replace(/\D/g, '');
+    if (!rawDigits) {
+      return {
+        ok: false,
+        digits: '',
+        reason: isHi
+          ? 'कृपया सही 10 अंकों का मोबाइल नंबर डालें।'
+          : 'Please enter a valid 10-digit WhatsApp mobile number.',
+      };
+    }
+
+    if (hasPlus) {
+      if (rawDigits.startsWith('0') || rawDigits.length < 8 || rawDigits.length > 15) {
+        return {
+          ok: false,
+          digits: '',
+          reason: isHi
+            ? 'अंतरराष्ट्रीय नंबर +CountryCode के साथ 8 से 15 अंकों का होना चाहिए।'
+            : 'International number must include +CountryCode and be 8–15 digits total.',
+        };
+      }
+      if (rawDigits.startsWith('91')) {
+        const local = rawDigits.slice(2);
+        if (!/^[6-9]\d{9}$/.test(local)) {
+          return {
+            ok: false,
+            digits: '',
+            reason: isHi
+              ? 'भारतीय नंबर (+91) 10 अंकों का और 6, 7, 8 या 9 से शुरू होना चाहिए।'
+              : 'Indian WhatsApp number (+91) must be 10 digits starting with 6, 7, 8, or 9.',
+          };
+        }
+        if (isObviousFakePhone(local)) {
+          return {
+            ok: false,
+            digits: '',
+            reason: isHi
+              ? 'कृपया असली WhatsApp नंबर डालें (नकली या एक जैसे अंक जैसे 9999999999 मान्य नहीं हैं)।'
+              : 'Please enter a real WhatsApp mobile number (dummy or repeated patterns like 9999999999 are not allowed).',
+          };
+        }
+        return { ok: true, digits: `91${local}`, reason: '' };
+      }
+      const sub = rawDigits.length > 10 ? rawDigits.slice(rawDigits.length - 10) : rawDigits;
+      if (isObviousFakePhone(sub)) {
+        return {
+          ok: false,
+          digits: '',
+          reason: isHi
+            ? 'कृपया असली WhatsApp नंबर डालें (नकली/रिपीटेड नंबर मान्य नहीं हैं)।'
+            : 'Please enter a real WhatsApp mobile number (dummy or repeated patterns are not allowed).',
+        };
+      }
+      return { ok: true, digits: rawDigits, reason: '' };
+    }
+
+    const noZero = rawDigits.replace(/^0+/, '');
+    const local = noZero.length === 12 && noZero.startsWith('91') ? noZero.slice(2) : noZero;
+    if (!/^[6-9]\d{9}$/.test(local)) {
+      return {
+        ok: false,
+        digits: '',
+        reason: isHi
+          ? 'सही 10 अंकों का मोबाइल नंबर डालें जो 6–9 से शुरू हो (अन्य देश के लिए +CountryCode लगाएं)।'
+          : 'Mobile number must be exactly 10 digits starting with 6–9 (use +CountryCode for outside India).',
+      };
+    }
+    if (isObviousFakePhone(local)) {
+      return {
+        ok: false,
+        digits: '',
+        reason: isHi
+          ? 'कृपया असली WhatsApp नंबर डालें (2222222222, 9999999999 या 9876543210 जैसे नंबर मान्य नहीं हैं)।'
+          : 'Please enter a real WhatsApp number (dummy patterns like 9999999999 or 9876543210 are not allowed).',
+      };
+    }
+    return { ok: true, digits: `91${local}`, reason: '' };
+  }
+
   function normalizeWhatsapp(raw) {
+    return validateWhatsappInput(raw).digits;
+  }
+
+  // Legacy lookup helper for logging into or deleting previously stored accounts
+  function normalizeWhatsappLookup(raw) {
+    const strict = normalizeWhatsapp(raw);
+    if (strict) return strict;
     const digits = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
-    if (digits.length === 10 && /^[6-9]/.test(digits)) {
-      return `91${digits}`;
-    }
-    if (digits.length >= 10 && digits.length <= 15) {
-      return digits;
-    }
+    if (digits.length === 10 && /^[6-9]/.test(digits)) return `91${digits}`;
+    if (digits.length >= 10 && digits.length <= 15) return digits;
     return '';
   }
 
@@ -4543,7 +4648,8 @@
       e.preventDefault();
       const errEl = $('signupError');
       const name = $('signupName').value.trim();
-      const phone = normalizeWhatsapp($('signupWhatsapp').value);
+      const phoneCheck = validateWhatsappInput($('signupWhatsapp').value, currentLang === 'hi');
+      const phone = phoneCheck.digits;
       const pin = $('signupPin').value.trim();
       const remindDays = Math.max(1, Number($('signupRemindDays').value || (signupType === 'shop' ? 15 : 3)));
       const alertTime = $('signupAlertTime').value || '09:00';
@@ -4554,9 +4660,10 @@
         errEl.classList.remove('hidden');
         return;
       }
-      if (!phone) {
-        errEl.textContent = 'Please enter a valid 10 to 15 digit WhatsApp number.';
+      if (!phoneCheck.ok || !phone) {
+        errEl.textContent = phoneCheck.reason || 'Please enter a valid 10-digit WhatsApp mobile number.';
         errEl.classList.remove('hidden');
+        $('signupWhatsapp').focus();
         return;
       }
       if (pin.length < 4) {
@@ -4564,7 +4671,7 @@
         errEl.classList.remove('hidden');
         return;
       }
-      const duplicate = store.users.find((u) => normalizeWhatsapp(u.whatsappNumber) === phone && u.type === signupType);
+      const duplicate = store.users.find((u) => normalizeWhatsappLookup(u.whatsappNumber) === phone && u.type === signupType);
       if (duplicate) {
         errEl.textContent = `A ${signupType === 'shop' ? 'Shop' : 'Home'} account already exists for +${phone}. You can only have 1 Home and 1 Shop account per number.`;
         errEl.classList.remove('hidden');
@@ -4587,13 +4694,15 @@
           errEl.textContent =
             cloudRes.error === 'DUPLICATE_ACCOUNT'
               ? `A ${signupType === 'shop' ? 'Shop' : 'Home'} account already exists for +${phone}. Please log in instead.`
-              : `Cloud signup error: ${cloudRes.error}`;
+              : cloudRes.error === 'INVALID_PHONE'
+                ? 'Please enter a valid 10-digit mobile number (or +CountryCode) with no dummy digits.'
+                : `Cloud signup error: ${cloudRes.error}`;
           errEl.classList.remove('hidden');
           return;
         }
         const cloudUser = normalizeUser({ ...cloudRes.user, pinHash });
         store.users = store.users.filter(
-          (u) => !(normalizeWhatsapp(u.whatsappNumber) === phone && u.type === signupType)
+          (u) => !(normalizeWhatsappLookup(u.whatsappNumber) === phone && u.type === signupType)
         );
         store.users.push(cloudUser);
         returnUserIdBeforeSwitch = null;
@@ -4640,8 +4749,15 @@
     $('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = $('loginError');
-      const phone = normalizeWhatsapp($('loginWhatsapp').value);
+      const phone = normalizeWhatsappLookup($('loginWhatsapp').value);
       const pin = $('loginPin').value.trim();
+
+      if (!phone) {
+        errEl.textContent = 'Please enter a valid registered 10-digit (or +Code) WhatsApp number.';
+        errEl.classList.remove('hidden');
+        $('loginWhatsapp').focus();
+        return;
+      }
 
       const pinHash = await sha256HexLocal(pin);
       if (cloudEnabled()) {
@@ -4672,12 +4788,12 @@
       const pinMatches = (u) => (u.pinHash ? u.pinHash === pinHash : u.pin === pin);
       let match = selectedLoginUserId
         ? store.users.find(
-            (u) => u.id === selectedLoginUserId && normalizeWhatsapp(u.whatsappNumber) === phone && pinMatches(u)
+            (u) => u.id === selectedLoginUserId && normalizeWhatsappLookup(u.whatsappNumber) === phone && pinMatches(u)
           )
         : null;
       if (!match) {
         match = store.users.find(
-          (u) => normalizeWhatsapp(u.whatsappNumber) === phone && u.type === loginType && pinMatches(u)
+          (u) => normalizeWhatsappLookup(u.whatsappNumber) === phone && u.type === loginType && pinMatches(u)
         );
       }
 
@@ -4725,7 +4841,7 @@
 
     $('btnApplyLoginReset').addEventListener('click', async () => {
       const errEl = $('loginError');
-      const phone = normalizeWhatsapp($('loginWhatsapp').value);
+      const phone = normalizeWhatsappLookup($('loginWhatsapp').value);
       const acctName = $('resetAccountName').value.trim();
       const acctNameLower = acctName.toLowerCase();
       const newPin = $('resetNewPin').value.trim();
@@ -4757,7 +4873,7 @@
 
       const target = store.users.find(
         (u) =>
-          normalizeWhatsapp(u.whatsappNumber) === phone &&
+          normalizeWhatsappLookup(u.whatsappNumber) === phone &&
           u.type === loginType &&
           u.accountName.trim().toLowerCase() === acctNameLower
       );
@@ -5155,15 +5271,16 @@
     // Settings
     $('settingsForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const phone = normalizeWhatsapp($('setWhatsapp').value);
-      if (!phone) {
-        showToast('Please enter a valid 10 to 15 digit WhatsApp number.');
+      const phoneCheck = validateWhatsappInput($('setWhatsapp').value, currentLang === 'hi');
+      const phone = phoneCheck.digits;
+      if (!phoneCheck.ok || !phone) {
+        showToast(phoneCheck.reason || 'Please enter a valid 10-digit WhatsApp mobile number.');
         $('setWhatsapp').focus();
         return;
       }
       const acct = getActiveAccount();
       const duplicate = store.users.find(
-        (u) => u.id !== acct.id && normalizeWhatsapp(u.whatsappNumber) === phone && u.type === acct.type
+        (u) => u.id !== acct.id && normalizeWhatsappLookup(u.whatsappNumber) === phone && u.type === acct.type
       );
       if (duplicate) {
         showToast(`Another ${acct.type === 'shop' ? 'Shop' : 'Home'} account already uses +${phone}.`);
@@ -5444,9 +5561,9 @@
         closeModal('deleteAccountModal');
         return;
       }
-      const enteredPhone = normalizeWhatsapp($('deleteRecoveryWhatsapp').value);
+      const enteredPhone = normalizeWhatsappLookup($('deleteRecoveryWhatsapp').value);
       const errEl = $('deleteRecoveryError');
-      if (!enteredPhone || enteredPhone !== normalizeWhatsapp(target.whatsappNumber)) {
+      if (!enteredPhone || enteredPhone !== normalizeWhatsappLookup(target.whatsappNumber)) {
         errEl.textContent = 'WhatsApp number does not match this account.';
         errEl.classList.remove('hidden');
         $('deleteRecoveryWhatsapp').focus();

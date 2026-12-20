@@ -53,11 +53,15 @@
     isConfigured,
     sha256Hex,
     signup: async ({ type, accountName, whatsappNumber, pin, defaultReminderDays, alertTime, notificationsEnabled }) => {
+      const cleanWa = String(whatsappNumber || '').replace(/\D/g, '');
+      if (!/^[1-9]\d{7,14}$/.test(cleanWa) || /^(\d)\1+$/.test(cleanWa) || (cleanWa.startsWith('91') && !/^91[6-9]\d{9}$/.test(cleanWa))) {
+        return { ok: false, error: 'INVALID_PHONE' };
+      }
       const pinHash = await sha256Hex(pin);
       return rpc('sg_signup', {
         p_type: type,
         p_name: accountName,
-        p_whatsapp: whatsappNumber,
+        p_whatsapp: cleanWa,
         p_pin_hash: pinHash,
         p_remind_days: defaultReminderDays,
         p_alert_time: alertTime,

@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=75" />
+  <link rel="stylesheet" href="./styles.css?v=76" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -76,7 +76,7 @@
 
           <div class="form-group">
             <label for="signupWhatsapp">WhatsApp Number (Required for Alerts) *</label>
-            <input type="tel" id="signupWhatsapp" required placeholder="10-digit mobile (e.g. 9876543210)" />
+            <input type="tel" id="signupWhatsapp" required maxlength="16" placeholder="10-digit mobile (e.g. 9829012345) or +Code" />
           </div>
 
           <div class="form-row-2">
@@ -134,7 +134,7 @@
 
           <div class="form-group">
             <label for="loginWhatsapp">WhatsApp Number *</label>
-            <input type="tel" id="loginWhatsapp" required placeholder="Registered WhatsApp number" />
+            <input type="tel" id="loginWhatsapp" required maxlength="16" placeholder="Registered 10-digit or +Code number" />
           </div>
 
           <div class="form-group">
@@ -847,7 +847,7 @@
         </div>
         <div class="form-group full">
           <label for="setWhatsapp">WhatsApp Number (Required) *</label>
-          <input type="tel" id="setWhatsapp" required placeholder="91XXXXXXXXXX" />
+          <input type="tel" id="setWhatsapp" required maxlength="16" placeholder="10-digit mobile or +CountryCode" />
         </div>
         <div class="form-actions full">
           <button type="button" class="btn btn-danger-outline btn-sm" id="btnDeleteAccount">Delete Account</button>
@@ -893,6 +893,7 @@
           <input
             type="tel"
             id="deleteRecoveryWhatsapp"
+            maxlength="16"
             placeholder="Enter full registered WhatsApp number"
           />
           <p class="field-error hidden" id="deleteRecoveryError"></p>
@@ -1275,8 +1276,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=75" defer></script>
-  <script src="./cloud.js?v=75" defer></script>
-  <script src="./app.js?v=75" defer></script>
+  <script src="./config.js?v=76" defer></script>
+  <script src="./cloud.js?v=76" defer></script>
+  <script src="./app.js?v=76" defer></script>
 </body>
 </html>
