@@ -1201,6 +1201,7 @@
   function closeModal(id) {
     $(id).classList.add('hidden');
     if (id === 'scannerModal') stopCamera();
+    if (id === 'itemModal' && activeVoiceSession?.cancel) activeVoiceSession.cancel();
     if (id === 'confirmSoldModal') {
       pendingConfirmAction = null;
       pendingSoldAction = null;
@@ -6234,6 +6235,10 @@
       .replace(/₹\s*/g, '₹ ')
       .replace(/\/-/g, ' ')
       .replace(/[,;:!?]+/g, ' ')
+      .replace(/([^\d])\./g, '$1 ')
+      .replace(/(\D)\.(\s|$)/g, '$1 ')
+      .replace(/(\d)(?!(?:st|nd|rd|th)(?=\s|$|[.,]))([A-Za-z\u0900-\u0D7F])/gi, '$1 $2')
+      .replace(/([A-Za-z\u0900-\u0D7F])(\d)/gi, '$1 $2')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -6260,19 +6265,19 @@
       ['आज|ఈరోజు|இன்று|આજે|আজ|ಇಂದು|ഇന്ന്|ਅੱਜ|aaj', 'today'],
       ['एक्सपायरी|एक्सपायर|तारीख|तारीक|मियाद|गडू|ముగింపు|గడువు|తేదీ|ఎక్స్పైరీ|காலாவதி|தேதி|એક્સપાયરી|તારીખ|মেয়াদ|তারিখ|ಅವಧಿ|ದಿನಾಂಕ|കാലാവധി|തീയതി|ਮਿਆਦ|ਤਾਰੀਖ|tarikh|tareekh|miyad|expiry|expires|exp', 'expiry'],
       // Units
-      ['किलोग्राम|किलो|किग्रा|కిలో|కిలోలు|కేజీ|கிலோ|કિલો|কেজি|কিলো|ಕೆಜಿ|ಕಿಲೋ|കിലോ|ਕਿਲੋ|kilo|kilogram|kilograms', 'kg'],
-      ['ग्राम|గ్రాము|గ్రాములు|గ్రాం|கிராம்|ગ્રામ|গ্রাম|ಗ್ರಾಂ|ഗ്രാം|ਗ੍ਰਾਮ|gm|gram|grams', 'g'],
-      ['मिलीलीटर|मिली|మిల్లీ|மில்லி|મિલી|মিলি|ಮಿಲಿ|മില്ലി|ਮਿਲੀ', 'ml'],
-      ['लीटर|लिटर|లీటర్|లీటర్లు|லிட்டர்|લિટર|লিটার|ಲೀಟರ್|ലിറ്റർ|ਲੀਟਰ|litre|liter|litres|liters|ltr', 'litre'],
+      ['किलोग्राम|किलो|किग्रा|केजी|కిలో|కిలోలు|కేజీ|கிலோ|કિલો|কেজি|কিলো|ಕೆಜಿ|ಕಿಲೋ|കിലോ|ਕਿਲੋ|kilo|kilogram|kilograms|kgs', 'kg'],
+      ['ग्राम|గ్రాము|గ్రాములు|గ్రాం|கிராம்|ગ્રામ|গ্রাম|ಗ್ರಾಂ|ഗ്രാം|ਗ੍ਰਾਮ|gm|gms|gram|grams', 'g'],
+      ['मिलीलीटर|मिली|మిల్లీ|மில்லி|મિલી|মিলি|ಮಿಲಿ|മില്ലി|ਮਿਲੀ|mls', 'ml'],
+      ['लीटर|लिटर|లీటర్|లీటర్లు|லிட்டர்|લિટર|লিটার|ಲೀಟರ್|ലിറ്റർ|ਲੀਟਰ|litre|liter|litres|liters|ltr|ltrs', 'litre'],
       ['पैकेट|पैकट|ప్యాకెట్|ప్యాకెట్లు|பாக்கெட்|પેકેટ|প্যাকেট|ಪ್ಯಾಕೆಟ್|പാക്കറ്റ്|ਪੈਕੇਟ|packet|packets|pack|packs', 'pkt'],
       ['डिब्बा|डिब्बे|बॉक्स|డబ్బా|బాక్స్|பாக்ஸ்|બોક્સ|বাক্স|ಬಾಕ್ಸ್|ബോക്സ്|ਡੱਬਾ|dabba|box|boxes', 'box'],
       ['बोतल|బాటిల్|பாட்டில்|બોટલ|বোতল|ಬಾಟಲಿ|ബോട്ടിൾ|ਬੋਤਲ|bottle|bottles', 'pcs'],
       ['पीस|नग|इकाई|टुकड़े|పీస్|పీసులు|నగ్|பீஸ்|நம்பர்|નંગ|পিছ|পিস|ಪೀಸ್|പീസ്|ਪੀਸ|piece|pieces|unit|units|strips|strip|nag', 'pcs'],
       // Quantity labels
       ['मात्रा|संख्या|तादाद|गिनती|नग|పరిమాణం|సంఖ్య|క్వాంటిటీ|அளவு|எண்ணிக்கை|જથ્થો|સંખ્યા|পরিমাণ|সংখ্যা|ಪರಿಮಾಣ|ಪ್ರಮಾಣ|ಸಂಖ್ಯೆ|അളവ്|എണ്ണം|ਮਾਤਰਾ|ਗਿਣਤੀ|quantity|qty|count|matra|sankhya|tadad|parimanam', 'quantity'],
-      // Price / currency labels
+      // Price / currency labels (including rupye, rupe, rupay)
       ['कीमत|दाम|रेट|भाव|मूल्य|किंमत|ధర|ధరకు|వెల|రేటు|ప్రైస్|விலை|કિંમત|ભાવ|দাম|মূল্য|ಬೆಲೆ|ದರ|വില|ਕੀਮਤ|ਰੇਟ|keemat|kimat|daam|dam|bhav|mulya|dhara|vela|vilai|price|rate|mrp|cost|amount', 'price'],
-      ['रुपये|रुपए|रुपया|रूपया|रूपये|రూపాయలు|రూపాయి|ரூபாய்|રૂપિયા|টাকা|রুপি|ರೂಪಾಯಿ|രൂപ|ਰੁਪਏ|rupaye|rupaiya|rupayalu|rupee|rupees', 'rupees'],
+      ['रुपये|रुपए|रुपया|रूपया|रूपये|రూపాయలు|రూపాయి|ரூபாய்|રૂપિયા|টাকা|রুপি|ರೂಪಾಯಿ|രൂപ|ਰੁਪਏ|rupaye|rupye|rupe|rupay|rupaiya|rupayalu|rupee|rupees', 'rupees'],
     ];
     for (const [pattern, target] of tokenMap) {
       work = work.replace(
@@ -6337,7 +6342,14 @@
       const numDate = work.match(/(?:^|\s)(\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}|\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}\s+\d{1,2}\s+20\d{2})(?=\s|$)/);
       if (numDate) {
         const candidateStr = numDate[1].replace(/\s+/g, '/');
-        const iso = normalizeOcrDateCandidate(candidateStr);
+        let iso = normalizeOcrDateCandidate(candidateStr);
+        if (!iso && /^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}$/.test(candidateStr)) {
+          const [p1, p2, p3] = candidateStr.split(/[-\/.]/).map(Number);
+          const yr = p3 < 100 ? 2000 + p3 : p3;
+          if (p1 >= 1 && p1 <= 12 && p2 >= 1 && p2 <= 31) {
+            iso = makeIsoDate(yr, p1, p2);
+          }
+        }
         if (iso) {
           out.expiryDate = iso;
           work = work.replace(numDate[0], ' ');
@@ -6345,8 +6357,9 @@
       }
     }
     const MONTH_PAT = 'january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec';
+    const YEAR_PAT = '(?:20\\d{2}|(?:2[4-9]|[3-4]\\d))';
     if (!out.expiryDate) {
-      const dMonY = work.match(new RegExp(`(?:^|\\s)((\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_PAT})(?:\\s+(\\d{2,4}))?)(?=\\s|$)`, 'i'));
+      const dMonY = work.match(new RegExp(`(?:^|\\s)((\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_PAT})(?:\\s+(${YEAR_PAT})(?=\\s|$))?)(?=\\s|$)`, 'i'));
       if (dMonY && MONTHS[dMonY[3].toLowerCase()]) {
         const mo = MONTHS[dMonY[3].toLowerCase()];
         const day = Number(dMonY[2]);
@@ -6362,7 +6375,7 @@
       }
     }
     if (!out.expiryDate) {
-      const monDY = work.match(new RegExp(`(?:^|\\s)((${MONTH_PAT})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{2,4}))?)(?=\\s|$)`, 'i'));
+      const monDY = work.match(new RegExp(`(?:^|\\s)((${MONTH_PAT})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(${YEAR_PAT})(?=\\s|$))?)(?=\\s|$)`, 'i'));
       if (monDY && MONTHS[monDY[2].toLowerCase()]) {
         const mo = MONTHS[monDY[2].toLowerCase()];
         const day = Number(monDY[3]);
@@ -6434,7 +6447,7 @@
 
     // 4. Clean remaining label/filler words while keeping spoken product name in its original language
     work = work
-      .replace(/(?:^|\s)(?:expiry|date|price|quantity|rupees|rs\.?|₹|valid\s+till|best\s+before|on|of|ko|hai|को|है|पर)(?=\s|$)/gi, ' ')
+      .replace(/(?:^|\s)(?:expiry|date|price|quantity|rupees|rs\.?|₹|valid\s+till|best\s+before|or|and|aur|या|और|on|of|ko|hai|को|है|पर)(?=\s|$)/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
@@ -6445,7 +6458,13 @@
     return out;
   }
 
+  let activeVoiceSession = null;
   async function startVoiceInput({ onResult, buttonEl, statusEl, fallbackInputEl }) {
+    if (activeVoiceSession) {
+      activeVoiceSession.finishNow();
+      return;
+    }
+
     // 1. Trigger native browser / WebView Microphone permission dialog upfront if available
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
@@ -6482,21 +6501,96 @@
     try {
       const rec = new SR();
       rec.lang = LANG_META[currentLang]?.locale || 'en-IN';
-      rec.interimResults = false;
+      rec.continuous = true;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
       if (buttonEl) buttonEl.classList.add('is-listening');
       if (statusEl) {
         const langMeta = LANG_META[currentLang] || LANG_META.en;
         statusEl.textContent = currentLang === 'hi'
-          ? '🔴 सुन रहा हूँ... बोलिए'
+          ? '🔴 सुन रहा हूँ... बोलिए (पूरा होने पर 2 सेकंड रुकें या दोबारा 🎤 दबाएं)'
           : `🔴 Listening (${langMeta.native})... speak item, date, qty & price`;
       }
 
-      rec.onresult = (evt) => {
-        const text = evt?.results?.[0]?.[0]?.transcript || '';
-        if (text && onResult) onResult(text);
+      let silenceTimer = null;
+      let settled = false;
+      let latestFinal = '';
+      let latestAny = '';
+
+      const joinDedupSegments = (segs) => {
+        const combined = [];
+        for (const part of segs) {
+          const prev = combined.join(' ');
+          if (!prev) {
+            combined.push(part);
+          } else if (part.toLowerCase().startsWith(prev.toLowerCase())) {
+            combined.length = 0;
+            combined.push(part);
+          } else if (!prev.toLowerCase().endsWith(part.toLowerCase())) {
+            combined.push(part);
+          }
+        }
+        return combined.join(' ').trim();
       };
+
+      const cleanup = () => {
+        clearTimeout(silenceTimer);
+        activeVoiceSession = null;
+        if (buttonEl) buttonEl.classList.remove('is-listening');
+      };
+
+      const finishNow = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        try { rec.stop(); } catch {}
+        const chosen = (latestFinal || latestAny).trim();
+        if (chosen && onResult) {
+          onResult(chosen);
+        } else if (!chosen) {
+          const msg = currentLang === 'hi' ? 'आवाज़ सुनाई नहीं दी — माइक के पास बोलें।' : 'No speech heard — please speak closer to the mic.';
+          if (statusEl) statusEl.textContent = msg;
+          showToast(msg);
+        }
+      };
+
+      const cancel = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        try { rec.abort ? rec.abort() : rec.stop(); } catch {}
+      };
+
+      activeVoiceSession = { finishNow, cancel };
+
+      rec.onresult = (evt) => {
+        if (settled) return;
+        const finals = [];
+        const allSegs = [];
+        for (let i = 0; i < (evt.results?.length || 0); i++) {
+          const seg = evt.results[i];
+          const txt = String(seg?.[0]?.transcript || '').trim();
+          if (!txt) continue;
+          allSegs.push(txt);
+          if (seg.isFinal) finals.push(txt);
+        }
+        latestFinal = joinDedupSegments(finals);
+        latestAny = joinDedupSegments(allSegs);
+        if (statusEl && latestAny) {
+          statusEl.textContent = `🔴 "${latestAny}"`;
+        }
+        clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(finishNow, latestFinal ? 1900 : 2600);
+      };
+
       rec.onerror = (err) => {
+        if (settled) return;
+        if ((err?.error === 'no-speech' || err?.error === 'aborted') && (latestFinal || latestAny)) {
+          finishNow();
+          return;
+        }
+        settled = true;
+        cleanup();
         let msg;
         if (err?.error === 'not-allowed' || err?.error === 'service-not-allowed') {
           msg =
@@ -6512,11 +6606,19 @@
         if (statusEl) statusEl.textContent = msg;
         showToast(msg);
       };
+
       rec.onend = () => {
-        if (buttonEl) buttonEl.classList.remove('is-listening');
+        if (!settled) {
+          if (latestFinal || latestAny) {
+            finishNow();
+          } else {
+            cleanup();
+          }
+        }
       };
       rec.start();
     } catch {
+      activeVoiceSession = null;
       if (buttonEl) buttonEl.classList.remove('is-listening');
       if (fallbackInputEl) fallbackInputEl.focus();
       showToast('Voice input unavailable — tap the 🎤 mic key on your phone keyboard.');
