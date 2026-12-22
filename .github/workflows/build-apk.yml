@@ -76,5 +76,5 @@ jobs:
           else
             gh release create latest-apk dist-apk/ExpiryClock.apk \
               --title "ExpiryClock Android APK (Live Auto-Update)" \
-              --notes "Installable Android APK synced live with https://piyushchoudhary9626-ops.github.io/shelfguard/. Updates pushed to GitHub Pages appear automatically inside the app."
+              --notes "Installable Android APK synced live with https://piyushchoudhary9626-ops.github.io/expiryclock/. Updates pushed to GitHub Pages appear automatically inside the app."
           fi

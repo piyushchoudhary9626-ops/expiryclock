@@ -4,7 +4,7 @@
   "webDir": "public",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://piyushchoudhary9626-ops.github.io/shelfguard/",
+    "url": "https://piyushchoudhary9626-ops.github.io/expiryclock/",
     "androidScheme": "https",
     "allowNavigation": [
       "piyushchoudhary9626-ops.github.io",

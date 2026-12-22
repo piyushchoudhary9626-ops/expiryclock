@@ -33,7 +33,7 @@ Everything in code is already wired and ready. Follow these 3 quick one-time acc
 ## 3. Publish to Google Play Store (`.aab` Android Package)
 ### Option A: PWABuilder (Fastest — 15 Minutes)
 1. Go to https://www.pwabuilder.com and enter your live URL:
-   `https://piyushchoudhary9626-ops.github.io/shelfguard/`
+   `https://piyushchoudhary9626-ops.github.io/expiryclock/`
 2. Click **Package for Stores → Android → Generate Package** (Package ID: `in.expiryclock.app`).
 3. Download the `.aab` file + `assetlinks.json`.
 4. Update `public/.well-known/assetlinks.json` with your Play Console **App Signing SHA-256** fingerprint and push so the address bar disappears cleanly in the Android app.
