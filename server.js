@@ -13,9 +13,17 @@ const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || '';
 const WHATSAPP_PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
 const WHATSAPP_TEMPLATE_NAME = process.env.WHATSAPP_TEMPLATE_NAME || '';
 const WHATSAPP_TEMPLATE_LANG = process.env.WHATSAPP_TEMPLATE_LANG || 'en_US';
+const WHATSAPP_OTP_TEMPLATE_NAME = process.env.WHATSAPP_OTP_TEMPLATE_NAME || '';
+const WHATSAPP_OTP_TEMPLATE_LANG = process.env.WHATSAPP_OTP_TEMPLATE_LANG || 'en_US';
+const WHATSAPP_OTP_TEMPLATE_HAS_BUTTON = process.env.WHATSAPP_OTP_TEMPLATE_HAS_BUTTON !== 'false';
 const ALERT_WEBHOOK_URL = process.env.ALERT_WEBHOOK_URL || '';
 const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const OTP_SECRET =
+  process.env.OTP_SECRET ||
+  (SUPABASE_SERVICE_ROLE_KEY || WHATSAPP_TOKEN
+    ? crypto.createHash('sha256').update(`${SUPABASE_SERVICE_ROLE_KEY}|${WHATSAPP_TOKEN}|expiryclock_otp_v1`).digest('hex')
+    : crypto.randomBytes(32).toString('hex'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -181,15 +189,32 @@ function getUrgentItemsForUser(user) {
     .sort((a, b) => a.left - b.left);
 }
 
-// ---------- Automatic WhatsApp / Webhook Delivery ----------
-async function sendWhatsAppCloudMessage(toDigits, messageText, templateVars = null) {
+// ---------- Automatic WhatsApp / Webhook Delivery & OTP ----------
+async function postWhatsAppGraphMessage(payload) {
+  const url = `https://graph.facebook.com/v21.0/${WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    return { sent: false, channel: 'whatsapp-cloud', reason: errText };
+  }
+  return { sent: true, channel: 'whatsapp-cloud' };
+}
+
+async function sendWhatsAppCloudMessage(toDigits, messageText, templateVars = null, { allowHelloWorld = false } = {}) {
   if (!WHATSAPP_TOKEN || !WHATSAPP_PHONE_NUMBER_ID || !toDigits) {
     return { sent: false, channel: 'whatsapp-cloud', reason: 'WhatsApp Cloud API credentials not configured' };
   }
-  const url = `https://graph.facebook.com/v21.0/${WHATSAPP_PHONE_NUMBER_ID}/messages`;
   let payload;
+  const useTemplate = Boolean(WHATSAPP_TEMPLATE_NAME) && (allowHelloWorld || WHATSAPP_TEMPLATE_NAME !== 'hello_world');
 
-  if (WHATSAPP_TEMPLATE_NAME) {
+  if (useTemplate) {
     const templateObj = {
       name: WHATSAPP_TEMPLATE_NAME,
       language: { code: WHATSAPP_TEMPLATE_LANG },
@@ -217,19 +242,110 @@ async function sendWhatsAppCloudMessage(toDigits, messageText, templateVars = nu
     };
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    return { sent: false, channel: 'whatsapp-cloud', reason: errText };
+  return postWhatsAppGraphMessage(payload);
+}
+
+async function sendWhatsAppOtpMessage(toDigits, otp, purpose = 'signup') {
+  if (!WHATSAPP_TOKEN || !WHATSAPP_PHONE_NUMBER_ID || !toDigits) {
+    return { sent: false, channel: 'whatsapp-cloud', reason: 'WhatsApp Cloud API credentials not configured on server' };
   }
-  return { sent: true, channel: 'whatsapp-cloud' };
+
+  if (WHATSAPP_OTP_TEMPLATE_NAME) {
+    const components = [
+      {
+        type: 'body',
+        parameters: [{ type: 'text', text: String(otp) }],
+      },
+    ];
+    if (WHATSAPP_OTP_TEMPLATE_HAS_BUTTON) {
+      components.push({
+        type: 'button',
+        sub_type: 'url',
+        index: '0',
+        parameters: [{ type: 'text', text: String(otp) }],
+      });
+    }
+    return postWhatsAppGraphMessage({
+      messaging_product: 'whatsapp',
+      to: toDigits,
+      type: 'template',
+      template: {
+        name: WHATSAPP_OTP_TEMPLATE_NAME,
+        language: { code: WHATSAPP_OTP_TEMPLATE_LANG },
+        components,
+      },
+    });
+  }
+
+  const purposeText =
+    purpose === 'delete'
+      ? 'permanent account deletion'
+      : purpose === 'forgot_pin'
+        ? 'PIN reset'
+        : 'new account creation';
+  if (WHATSAPP_TEMPLATE_NAME && WHATSAPP_TEMPLATE_NAME !== 'hello_world') {
+    return sendWhatsAppCloudMessage(
+      toDigits,
+      '',
+      ['ExpiryClock Verification', `OTP: ${otp} (valid 10 min for ${purposeText})`]
+    );
+  }
+
+  const msg = `🔐 *ExpiryClock Verification OTP*: *${otp}*\n\nUse this 6-digit code for ${purposeText}. Valid for 10 minutes. Do not share with anyone.`;
+  return postWhatsAppGraphMessage({
+    messaging_product: 'whatsapp',
+    to: toDigits,
+    type: 'text',
+    text: { body: msg },
+  });
+}
+
+function createOtpChallengeToken(phone, purpose, otp) {
+  const salt = crypto.randomBytes(8).toString('hex');
+  const otpHash = sha256HexNode(`${otp}:${phone}:${purpose}:${salt}`);
+  const payload = {
+    phone,
+    purpose,
+    salt,
+    otpHash,
+    exp: Date.now() + 10 * 60 * 1000,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', OTP_SECRET).update(payloadB64).digest('hex');
+  return `${payloadB64}.${sig}`;
+}
+
+function verifyOtpChallengeToken(challengeToken, otp, phone, purpose) {
+  const raw = String(challengeToken || '').trim();
+  const dotIdx = raw.lastIndexOf('.');
+  if (dotIdx <= 0) return { ok: false, error: 'Missing or invalid OTP session. Please request a new OTP.' };
+  const payloadB64 = raw.slice(0, dotIdx);
+  const sig = raw.slice(dotIdx + 1);
+  const expectedSig = crypto.createHmac('sha256', OTP_SECRET).update(payloadB64).digest('hex');
+  if (!timingSafeHexEqual(sig, expectedSig)) {
+    return { ok: false, error: 'Invalid OTP session signature. Please request a new OTP.' };
+  }
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    return { ok: false, error: 'Corrupted OTP session. Please request a new OTP.' };
+  }
+  if (!payload || Date.now() > Number(payload.exp || 0)) {
+    return { ok: false, error: 'OTP expired (10 minutes limit). Please tap Resend OTP.' };
+  }
+  if (payload.phone !== phone || payload.purpose !== purpose) {
+    return { ok: false, error: 'OTP does not match this WhatsApp number or action.' };
+  }
+  const cleanOtp = String(otp || '').replace(/\D/g, '');
+  if (cleanOtp.length !== 6) {
+    return { ok: false, error: 'Enter the 6-digit OTP sent to your WhatsApp.' };
+  }
+  const actualHash = sha256HexNode(`${cleanOtp}:${payload.phone}:${payload.purpose}:${payload.salt}`);
+  if (!timingSafeHexEqual(actualHash, payload.otpHash)) {
+    return { ok: false, error: 'Incorrect OTP. Please check WhatsApp and try again.' };
+  }
+  return { ok: true, phone: payload.phone, purpose: payload.purpose };
 }
 
 async function sendWebhookAlert(payload) {
@@ -322,10 +438,15 @@ async function runSupabaseExpirySweep(forceUserId = null) {
     if (waResult.sent) deliveryChannels.push('whatsapp-cloud');
     if (webhookResult.sent) deliveryChannels.push('webhook');
 
-    await supabaseFetch(`sg_accounts?id=eq.${acc.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ last_alert_date: today }),
-    });
+    const deliveredOrOffline = waResult.sent || webhookResult.sent || (!WHATSAPP_TOKEN && !ALERT_WEBHOOK_URL);
+    if (deliveredOrOffline) {
+      await supabaseFetch(`sg_accounts?id=eq.${acc.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ last_alert_date: today }),
+      });
+    } else if (waResult.reason) {
+      console.error(`WhatsApp alert failed for ${acc.id}:`, waResult.reason);
+    }
     await supabaseFetch('sg_alert_logs', {
       method: 'POST',
       body: JSON.stringify({
@@ -338,10 +459,16 @@ async function runSupabaseExpirySweep(forceUserId = null) {
       }),
     });
 
-    triggered.push({ userId: acc.id, urgentCount: urgent.length, channels: deliveryChannels });
+    triggered.push({
+      userId: acc.id,
+      urgentCount: urgent.length,
+      channels: deliveryChannels,
+      whatsappSent: waResult.sent,
+      whatsappError: waResult.sent ? '' : (waResult.reason || ''),
+    });
   }
 
-  return { checkedAt: now.toISOString(), source: 'supabase', triggered };
+  return { checkedAt: now.toISOString(), istTime: currentHHMM, source: 'supabase', triggered };
 }
 
 async function runScheduledExpirySweep(forceUserId = null) {
@@ -390,7 +517,9 @@ async function runScheduledExpirySweep(forceUserId = null) {
     if (waResult.sent) deliveryChannels.push('whatsapp-cloud');
     if (webhookResult.sent) deliveryChannels.push('webhook');
 
-    user.lastAlertDate = today;
+    if (waResult.sent || webhookResult.sent || (!WHATSAPP_TOKEN && !ALERT_WEBHOOK_URL)) {
+      user.lastAlertDate = today;
+    }
     user.alertLogs = [
       {
         id: `log_${Date.now()}`,
@@ -404,13 +533,18 @@ async function runScheduledExpirySweep(forceUserId = null) {
     ].slice(0, 30);
 
     changed = true;
-    triggered.push({ userId: user.id, urgentCount: urgent.length, channels: deliveryChannels });
+    triggered.push({
+      userId: user.id,
+      urgentCount: urgent.length,
+      channels: deliveryChannels,
+      whatsappSent: waResult.sent,
+    });
   }
 
   if (changed) {
     writeStore(store);
   }
-  return { checkedAt: now.toISOString(), triggered };
+  return { checkedAt: now.toISOString(), istTime: currentHHMM, triggered };
 }
 
 function sendJson(res, statusCode, payload) {
@@ -570,13 +704,18 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health' && req.method === 'GET') {
+    const { hhmm } = getZonedParts();
     return sendJson(res, 200, {
       ok: true,
       service: 'ExpiryClock',
       supabaseConfigured: Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY),
       whatsappCloudConfigured: Boolean(WHATSAPP_TOKEN && WHATSAPP_PHONE_NUMBER_ID),
+      otpEnabled: Boolean(WHATSAPP_TOKEN && WHATSAPP_PHONE_NUMBER_ID),
+      alertTemplateConfigured: Boolean(WHATSAPP_TEMPLATE_NAME && WHATSAPP_TEMPLATE_NAME !== 'hello_world'),
+      otpTemplateConfigured: Boolean(WHATSAPP_OTP_TEMPLATE_NAME),
       razorpayConfigured: Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET),
       webhookConfigured: Boolean(ALERT_WEBHOOK_URL),
+      istTime: hhmm,
       time: new Date().toISOString(),
     });
   }
@@ -627,6 +766,87 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, ...result });
   }
 
+  if (pathname === '/api/otp/send' && req.method === 'POST') {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`otp_ip:${clientIp}`, 10, 120_000)) {
+      return sendJson(res, 429, { ok: false, error: 'Too many OTP requests. Please wait a couple of minutes.' });
+    }
+    const body = await readBody(req).catch(() => ({}));
+    const purpose = ['signup', 'forgot_pin', 'delete'].includes(body.purpose) ? body.purpose : '';
+    if (!purpose) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid OTP purpose.' });
+    }
+    const phone = normalizeWhatsappDigits(body.whatsappNumber || '');
+    if (!phone) {
+      return sendJson(res, 400, { ok: false, error: 'Please enter a valid 10-digit WhatsApp mobile number.' });
+    }
+    if (!checkRateLimit(`otp_phone:${phone}`, 4, 600_000)) {
+      return sendJson(res, 429, { ok: false, error: 'OTP limit reached for this number. Please wait 10 minutes.' });
+    }
+
+    const accountType = body.accountType === 'shop' ? 'shop' : body.accountType === 'home' ? 'home' : '';
+    if (isSupabaseActive() && accountType) {
+      try {
+        const existing = await supabaseFetch(
+          `sg_accounts?whatsapp_number=eq.${encodeURIComponent(phone)}&account_type=eq.${encodeURIComponent(accountType)}&select=id&limit=1`
+        );
+        const hasAccount = Array.isArray(existing) && existing.length > 0;
+        if (purpose === 'signup' && hasAccount) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: 'DUPLICATE_ACCOUNT',
+            message: `A ${accountType === 'shop' ? 'Shop' : 'Home'} account already exists for +${phone}. Please log in instead.`,
+          });
+        }
+        if ((purpose === 'forgot_pin' || purpose === 'delete') && !hasAccount) {
+          return sendJson(res, 404, {
+            ok: false,
+            error: 'NOT_FOUND',
+            message: `No ${accountType === 'shop' ? 'Shop' : 'Home'} account found for +${phone}.`,
+          });
+        }
+      } catch (err) {
+        console.error('OTP account precheck error:', err.message);
+      }
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const waRes = await sendWhatsAppOtpMessage(phone, otp, purpose);
+    if (!waRes.sent) {
+      return sendJson(res, 502, {
+        ok: false,
+        error: 'WHATSAPP_SEND_FAILED',
+        message: 'Could not send WhatsApp OTP. Check Meta WhatsApp template or server credentials.',
+        detail: waRes.reason || '',
+      });
+    }
+    const challengeToken = createOtpChallengeToken(phone, purpose, otp);
+    return sendJson(res, 200, {
+      ok: true,
+      challengeToken,
+      expiresInSec: 600,
+      phone,
+    });
+  }
+
+  if (pathname === '/api/otp/verify' && req.method === 'POST') {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`otp_verify:${clientIp}`, 15, 300_000)) {
+      return sendJson(res, 429, { ok: false, error: 'Too many OTP verification attempts. Please wait 5 minutes.' });
+    }
+    const body = await readBody(req).catch(() => ({}));
+    const purpose = ['signup', 'forgot_pin', 'delete'].includes(body.purpose) ? body.purpose : '';
+    const phone = normalizeWhatsappDigits(body.whatsappNumber || '');
+    if (!purpose || !phone) {
+      return sendJson(res, 400, { ok: false, error: 'Valid phone number and purpose required.' });
+    }
+    const check = verifyOtpChallengeToken(body.challengeToken, body.otp, phone, purpose);
+    if (!check.ok) {
+      return sendJson(res, 400, { ok: false, error: check.error });
+    }
+    return sendJson(res, 200, { ok: true, verified: true, phone: check.phone });
+  }
+
   if (pathname === '/api/whatsapp/test' && req.method === 'POST') {
     const clientIp = getClientIp(req);
     if (!checkRateLimit(`wa_test:${clientIp}`, 10, 60_000)) {
@@ -642,7 +862,8 @@ const server = http.createServer(async (req, res) => {
     const result = await sendWhatsAppCloudMessage(
       to,
       body.message || '✅ ExpiryClock test alert: Your WhatsApp expiry notifications are connected!',
-      [body.accountName || 'ExpiryClock', 'Test Expiry Alert Connected']
+      [body.accountName || 'ExpiryClock', 'Test Expiry Alert Connected'],
+      { allowHelloWorld: true }
     );
     return sendJson(res, result.sent ? 200 : 400, { ok: result.sent, ...result });
   }

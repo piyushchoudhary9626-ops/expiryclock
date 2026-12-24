@@ -456,6 +456,78 @@
   }
 
   // ---------- Auth View (Sign Up & Log In) ----------
+  let signupOtpState = null;
+  let forgotPinOtpState = null;
+  let deleteOtpState = null;
+
+  function resetSignupOtpUi() {
+    signupOtpState = null;
+    if ($('signupOtpBox')) $('signupOtpBox').classList.add('hidden');
+    if ($('signupOtpInput')) $('signupOtpInput').value = '';
+    if ($('signupWhatsapp')) $('signupWhatsapp').readOnly = false;
+    if ($('btnSignupSubmit')) $('btnSignupSubmit').textContent = '🚀 Create Account & Continue';
+  }
+
+  function resetForgotOtpUi() {
+    forgotPinOtpState = null;
+    if ($('loginForgotOtpWrap')) $('loginForgotOtpWrap').classList.add('hidden');
+    if ($('btnResendForgotOtp')) $('btnResendForgotOtp').classList.add('hidden');
+    if ($('resetOtpInput')) $('resetOtpInput').value = '';
+    if ($('btnApplyLoginReset')) $('btnApplyLoginReset').textContent = '📲 Send WhatsApp OTP';
+  }
+
+  function resetDeleteOtpUi() {
+    deleteOtpState = null;
+    if ($('deleteOtpPanel')) $('deleteOtpPanel').classList.add('hidden');
+    if ($('deleteOtpInput')) $('deleteOtpInput').value = '';
+    if ($('deleteOtpError')) $('deleteOtpError').classList.add('hidden');
+  }
+
+  async function postOtpEndpoint(endpoint, payload, { buttonEl, loadingText, timeoutMs = 45000 } = {}) {
+    const base = apiBase();
+    if (!base) return { ok: false, error: 'NO_BACKEND', message: 'Backend server URL is not configured.' };
+    const origText = buttonEl ? buttonEl.textContent : '';
+    if (buttonEl) {
+      buttonEl.disabled = true;
+      if (loadingText) buttonEl.textContent = loadingText;
+    }
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(`${base}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        return {
+          ok: false,
+          error: data.error || `HTTP_${res.status}`,
+          message: data.message || data.error || 'OTP request failed.',
+          detail: data.detail || '',
+        };
+      }
+      return data;
+    } catch (err) {
+      const timedOut = err?.name === 'AbortError';
+      return {
+        ok: false,
+        error: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
+        message: timedOut
+          ? 'Server took too long to wake up — please tap again in a few seconds.'
+          : 'Could not reach WhatsApp OTP server. Please check internet and try again.',
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (buttonEl) {
+        buttonEl.disabled = false;
+        buttonEl.textContent = origText;
+      }
+    }
+  }
+
   function showAuthTab(tab) {
     const isSignup = tab === 'signup';
     $('tabSignup').classList.toggle('active', isSignup);
@@ -464,6 +536,8 @@
     $('loginForm').classList.toggle('hidden', isSignup);
     $('signupError').classList.add('hidden');
     $('loginError').classList.add('hidden');
+    resetSignupOtpUi();
+    resetForgotOtpUi();
     if (!isSignup) renderSavedLoginChips();
   }
 
@@ -476,15 +550,18 @@
     $('signupName').placeholder =
       signupType === 'shop' ? 'e.g. Green Mart Kirana' : 'e.g. Rahul Home Kitchen';
     $('signupRemindDays').value = signupType === 'shop' ? '15' : '3';
+    resetSignupOtpUi();
   }
 
   function setLoginType(type) {
     loginType = type === 'shop' ? 'shop' : 'home';
     $('loginTypeHome').classList.toggle('active', loginType === 'home');
     $('loginTypeShop').classList.toggle('active', loginType === 'shop');
+    resetForgotOtpUi();
   }
 
   function showDeleteForgotMode(showForgot) {
+    resetDeleteOtpUi();
     $('deletePinGroup').classList.toggle('hidden', showForgot);
     $('deletePinActions').classList.toggle('hidden', showForgot);
     $('deleteForgotPanel').classList.toggle('hidden', !showForgot);
@@ -533,7 +610,7 @@
     $('deleteAccountSummary').textContent =
       `You are about to permanently delete "${target.accountName}" (${typeLabel}, +${target.whatsappNumber}) and all ${target.items.length} item(s).`;
     $('deleteMaskedHint').textContent =
-      `Enter your full registered WhatsApp number ending in ••••${last4} to delete without PIN (OTP verification will replace this in Phase 2).`;
+      `Enter your full registered WhatsApp number ending in ••••${last4}, then verify the 6-digit WhatsApp OTP.`;
     $('deleteAccountPin').value = '';
     $('deleteRecoveryWhatsapp').value = '';
     showDeleteForgotMode(false);
@@ -4644,6 +4721,37 @@
       setLoginType('shop');
     });
 
+    $('btnChangeSignupPhone').addEventListener('click', () => {
+      resetSignupOtpUi();
+      $('signupError').classList.add('hidden');
+      $('signupWhatsapp').focus();
+    });
+
+    $('btnResendSignupOtp').addEventListener('click', async () => {
+      const errEl = $('signupError');
+      const phoneCheck = validateWhatsappInput($('signupWhatsapp').value, currentLang === 'hi');
+      if (!phoneCheck.ok || !phoneCheck.digits) {
+        errEl.textContent = phoneCheck.reason || 'Enter a valid WhatsApp number.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const otpRes = await postOtpEndpoint(
+        '/api/otp/send',
+        { whatsappNumber: phoneCheck.digits, purpose: 'signup', accountType: signupType },
+        { buttonEl: $('btnResendSignupOtp'), loadingText: 'Sending...' }
+      );
+      if (!otpRes.ok) {
+        errEl.textContent = otpRes.message || 'Could not resend OTP.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      signupOtpState = { phone: phoneCheck.digits, type: signupType, challengeToken: otpRes.challengeToken };
+      $('signupOtpInput').value = '';
+      $('signupOtpInput').focus();
+      showToast(`New WhatsApp OTP sent to +${phoneCheck.digits}`);
+    });
+
     $('signupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errEl = $('signupError');
@@ -4679,6 +4787,53 @@
       }
       errEl.classList.add('hidden');
 
+      if (apiBase()) {
+        if (!signupOtpState || signupOtpState.phone !== phone || signupOtpState.type !== signupType) {
+          const sendRes = await postOtpEndpoint(
+            '/api/otp/send',
+            { whatsappNumber: phone, purpose: 'signup', accountType: signupType },
+            { buttonEl: $('btnSignupSubmit'), loadingText: '⏳ Sending WhatsApp OTP...' }
+          );
+          if (!sendRes.ok) {
+            errEl.textContent = sendRes.message || 'Failed to send WhatsApp OTP. Please try again.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          signupOtpState = { phone, type: signupType, challengeToken: sendRes.challengeToken };
+          $('signupOtpTargetLabel').textContent = `Enter the 6-digit OTP sent to WhatsApp +${phone}:`;
+          $('signupOtpBox').classList.remove('hidden');
+          $('signupWhatsapp').readOnly = true;
+          $('btnSignupSubmit').textContent = '✅ Verify OTP & Create Account';
+          $('signupOtpInput').focus();
+          showToast(`📲 6-digit OTP sent to WhatsApp +${phone}`);
+          return;
+        }
+
+        const enteredOtp = $('signupOtpInput').value.replace(/\D/g, '');
+        if (enteredOtp.length !== 6) {
+          errEl.textContent = 'Please enter the 6-digit WhatsApp OTP.';
+          errEl.classList.remove('hidden');
+          $('signupOtpInput').focus();
+          return;
+        }
+        const verifyRes = await postOtpEndpoint(
+          '/api/otp/verify',
+          {
+            challengeToken: signupOtpState.challengeToken,
+            otp: enteredOtp,
+            whatsappNumber: phone,
+            purpose: 'signup',
+          },
+          { buttonEl: $('btnSignupSubmit'), loadingText: '⏳ Verifying OTP...' }
+        );
+        if (!verifyRes.ok) {
+          errEl.textContent = verifyRes.message || 'Invalid or expired OTP. Please check or resend.';
+          errEl.classList.remove('hidden');
+          $('signupOtpInput').focus();
+          return;
+        }
+      }
+
       const pinHash = await sha256HexLocal(pin);
       if (cloudEnabled()) {
         const cloudRes = await window.ShelfGuardCloud.signup({
@@ -4710,9 +4865,10 @@
         activeFilter = 'all';
         saveStore(false);
         $('signupForm').reset();
+        resetSignupOtpUi();
         setSignupType('home');
         render();
-        showToast(`Welcome, ${cloudUser.accountName}! Cloud sync active.`);
+        showToast(`Welcome, ${cloudUser.accountName}! WhatsApp verified & cloud sync active.`);
         return;
       }
 
@@ -4741,6 +4897,7 @@
       activeFilter = 'all';
       saveStore();
       $('signupForm').reset();
+      resetSignupOtpUi();
       setSignupType('home');
       render();
       showToast(`Welcome, ${newUser.accountName}! Auto-alerts set for ${alertTime}.`);
@@ -4837,6 +4994,32 @@
     $('btnCancelLoginReset').addEventListener('click', () => {
       $('loginForgotPanel').classList.add('hidden');
       $('loginError').classList.add('hidden');
+      resetForgotOtpUi();
+    });
+
+    $('btnResendForgotOtp').addEventListener('click', async () => {
+      const errEl = $('loginError');
+      const phone = normalizeWhatsappLookup($('loginWhatsapp').value);
+      if (!phone) {
+        errEl.textContent = 'Enter your registered WhatsApp number first.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const otpRes = await postOtpEndpoint(
+        '/api/otp/send',
+        { whatsappNumber: phone, purpose: 'forgot_pin', accountType: loginType },
+        { buttonEl: $('btnResendForgotOtp'), loadingText: 'Sending...' }
+      );
+      if (!otpRes.ok) {
+        errEl.textContent = otpRes.message || 'Could not resend OTP.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      forgotPinOtpState = { phone, type: loginType, challengeToken: otpRes.challengeToken };
+      $('resetOtpInput').value = '';
+      $('resetOtpInput').focus();
+      showToast(`New WhatsApp OTP sent to +${phone}`);
     });
 
     $('btnApplyLoginReset').addEventListener('click', async () => {
@@ -4851,10 +5034,63 @@
         errEl.classList.remove('hidden');
         return;
       }
+      if (!acctName) {
+        errEl.textContent = 'Enter your registered account / shop name.';
+        errEl.classList.remove('hidden');
+        return;
+      }
       if (newPin.length < 4) {
         errEl.textContent = 'New PIN must be at least 4 characters.';
         errEl.classList.remove('hidden');
         return;
+      }
+
+      if (apiBase()) {
+        if (!forgotPinOtpState || forgotPinOtpState.phone !== phone || forgotPinOtpState.type !== loginType) {
+          const sendRes = await postOtpEndpoint(
+            '/api/otp/send',
+            { whatsappNumber: phone, purpose: 'forgot_pin', accountType: loginType },
+            { buttonEl: $('btnApplyLoginReset'), loadingText: '⏳ Sending OTP...' }
+          );
+          if (!sendRes.ok) {
+            errEl.textContent = sendRes.message || 'Failed to send WhatsApp OTP.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          errEl.classList.add('hidden');
+          forgotPinOtpState = { phone, type: loginType, challengeToken: sendRes.challengeToken };
+          $('resetOtpTargetLabel').textContent = `6-Digit WhatsApp OTP sent to +${phone} *`;
+          $('loginForgotOtpWrap').classList.remove('hidden');
+          $('btnResendForgotOtp').classList.remove('hidden');
+          $('btnApplyLoginReset').textContent = '✅ Verify OTP & Reset PIN';
+          $('resetOtpInput').focus();
+          showToast(`📲 WhatsApp OTP sent to +${phone}`);
+          return;
+        }
+
+        const enteredOtp = $('resetOtpInput').value.replace(/\D/g, '');
+        if (enteredOtp.length !== 6) {
+          errEl.textContent = 'Enter the 6-digit WhatsApp OTP to reset your PIN.';
+          errEl.classList.remove('hidden');
+          $('resetOtpInput').focus();
+          return;
+        }
+        const verifyRes = await postOtpEndpoint(
+          '/api/otp/verify',
+          {
+            challengeToken: forgotPinOtpState.challengeToken,
+            otp: enteredOtp,
+            whatsappNumber: phone,
+            purpose: 'forgot_pin',
+          },
+          { buttonEl: $('btnApplyLoginReset'), loadingText: '⏳ Verifying...' }
+        );
+        if (!verifyRes.ok) {
+          errEl.textContent = verifyRes.message || 'Invalid or expired OTP. Please check or resend.';
+          errEl.classList.remove('hidden');
+          $('resetOtpInput').focus();
+          return;
+        }
       }
 
       if (cloudEnabled()) {
@@ -4891,6 +5127,7 @@
       $('loginForgotPanel').classList.add('hidden');
       $('resetAccountName').value = '';
       $('resetNewPin').value = '';
+      resetForgotOtpUi();
       $('loginPin').value = '';
       $('loginPin').focus();
       showToast(`PIN updated! You can log in now.`);
@@ -5555,6 +5792,37 @@
       $('deleteAccountPin').focus();
     });
 
+    async function startDeleteOtpChallenge(target, auth, triggerBtn) {
+      const phone = normalizeWhatsappLookup(target.whatsappNumber) || String(target.whatsappNumber || '').replace(/\D/g, '');
+      if (!apiBase() || String(target.id).startsWith('demo_') || !phone) {
+        executeDeleteAccount(target, auth);
+        return;
+      }
+      const sendRes = await postOtpEndpoint(
+        '/api/otp/send',
+        { whatsappNumber: phone, purpose: 'delete', accountType: target.type },
+        { buttonEl: triggerBtn, loadingText: '⏳ Sending WhatsApp OTP...' }
+      );
+      if (!sendRes.ok) {
+        const activeErr = $('deleteForgotPanel').classList.contains('hidden') ? $('deleteAccountError') : $('deleteRecoveryError');
+        if (activeErr) {
+          activeErr.textContent = sendRes.message || 'Could not send WhatsApp OTP for account deletion.';
+          activeErr.classList.remove('hidden');
+        }
+        return;
+      }
+      deleteOtpState = { userId: target.id, phone, auth, challengeToken: sendRes.challengeToken };
+      $('deletePinGroup').classList.add('hidden');
+      $('deletePinActions').classList.add('hidden');
+      $('deleteForgotPanel').classList.add('hidden');
+      $('deleteOtpSummary').textContent = `Enter the 6-digit OTP sent to WhatsApp +${phone} to permanently delete "${target.accountName}".`;
+      $('deleteOtpInput').value = '';
+      $('deleteOtpError').classList.add('hidden');
+      $('deleteOtpPanel').classList.remove('hidden');
+      $('deleteOtpInput').focus();
+      showToast(`📲 Delete verification OTP sent to +${phone}`);
+    }
+
     $('btnVerifyDeleteWhatsapp').addEventListener('click', () => {
       const target = store.users.find((u) => u.id === pendingDeleteUserId);
       if (!target) {
@@ -5570,7 +5838,67 @@
         return;
       }
       errEl.classList.add('hidden');
-      executeDeleteAccount(target, { whatsappNumber: enteredPhone });
+      startDeleteOtpChallenge(target, { whatsappNumber: enteredPhone }, $('btnVerifyDeleteWhatsapp'));
+    });
+
+    $('btnCancelDeleteOtp').addEventListener('click', () => {
+      showDeleteForgotMode(false);
+    });
+
+    $('btnResendDeleteOtp').addEventListener('click', async () => {
+      if (!deleteOtpState) return;
+      const errEl = $('deleteOtpError');
+      const otpRes = await postOtpEndpoint(
+        '/api/otp/send',
+        { whatsappNumber: deleteOtpState.phone, purpose: 'delete' },
+        { buttonEl: $('btnResendDeleteOtp'), loadingText: 'Sending...' }
+      );
+      if (!otpRes.ok) {
+        errEl.textContent = otpRes.message || 'Could not resend OTP.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      deleteOtpState.challengeToken = otpRes.challengeToken;
+      $('deleteOtpInput').value = '';
+      $('deleteOtpInput').focus();
+      showToast(`New WhatsApp OTP sent to +${deleteOtpState.phone}`);
+    });
+
+    $('btnConfirmDeleteOtp').addEventListener('click', async () => {
+      const target = store.users.find((u) => u.id === pendingDeleteUserId);
+      if (!target || !deleteOtpState || deleteOtpState.userId !== target.id) {
+        closeModal('deleteAccountModal');
+        return;
+      }
+      const errEl = $('deleteOtpError');
+      const enteredOtp = $('deleteOtpInput').value.replace(/\D/g, '');
+      if (enteredOtp.length !== 6) {
+        errEl.textContent = 'Please enter the 6-digit WhatsApp OTP.';
+        errEl.classList.remove('hidden');
+        $('deleteOtpInput').focus();
+        return;
+      }
+      const verifyRes = await postOtpEndpoint(
+        '/api/otp/verify',
+        {
+          challengeToken: deleteOtpState.challengeToken,
+          otp: enteredOtp,
+          whatsappNumber: deleteOtpState.phone,
+          purpose: 'delete',
+        },
+        { buttonEl: $('btnConfirmDeleteOtp'), loadingText: '⏳ Verifying & Deleting...' }
+      );
+      if (!verifyRes.ok) {
+        errEl.textContent = verifyRes.message || 'Invalid or expired OTP. Please check or resend.';
+        errEl.classList.remove('hidden');
+        $('deleteOtpInput').focus();
+        return;
+      }
+      errEl.classList.add('hidden');
+      const auth = deleteOtpState.auth;
+      resetDeleteOtpUi();
+      executeDeleteAccount(target, auth);
     });
 
     $('deleteAccountForm').addEventListener('submit', async (e) => {
@@ -5593,7 +5921,8 @@
         return;
       }
       errEl.classList.add('hidden');
-      executeDeleteAccount(target, { pinHash: enteredHash });
+      const submitBtn = e.submitter || $('deletePinActions')?.querySelector('button[type="submit"]');
+      startDeleteOtpChallenge(target, { pinHash: enteredHash }, submitBtn);
     });
 
     $('btnClearAccount').addEventListener('click', () => {

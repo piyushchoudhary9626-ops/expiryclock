@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=76" />
+  <link rel="stylesheet" href="./styles.css?v=77" />
 </head>
 <body>
   <!-- Full-Screen Auth View (Shown before entering app) -->
@@ -103,9 +103,22 @@
             <span>Enable browser push notifications</span>
           </label>
 
+          <div class="recovery-box hidden" id="signupOtpBox">
+            <strong>📲 WhatsApp OTP Verification</strong>
+            <p class="muted-note" id="signupOtpTargetLabel" style="margin: 4px 0 8px;">Enter the 6-digit OTP sent to your WhatsApp number.</p>
+            <div class="form-group">
+              <label for="signupOtpInput">6-Digit WhatsApp OTP *</label>
+              <input type="text" id="signupOtpInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit OTP" />
+            </div>
+            <div class="form-actions" style="margin-top: 8px;">
+              <button type="button" class="btn btn-sm btn-outline" id="btnChangeSignupPhone">Change Number</button>
+              <button type="button" class="btn btn-sm btn-outline" id="btnResendSignupOtp">🔄 Resend OTP</button>
+            </div>
+          </div>
+
           <p class="field-error hidden" id="signupError"></p>
 
-          <button type="submit" class="btn btn-primary btn-lg full-btn">🚀 Create Account &amp; Continue</button>
+          <button type="submit" class="btn btn-primary btn-lg full-btn" id="btnSignupSubmit">🚀 Create Account &amp; Continue</button>
           <p class="muted-note" style="text-align:center;margin-top:10px;">
             By creating an account, you agree to our <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy Policy &amp; Data Safety</a>.
           </p>
@@ -162,9 +175,14 @@
                 <button type="button" class="pin-eye-btn" data-toggle-pin="resetNewPin" aria-label="Show or hide PIN">👁️</button>
               </div>
             </div>
+            <div class="form-group hidden" id="loginForgotOtpWrap" style="margin-top: 8px;">
+              <label for="resetOtpInput" id="resetOtpTargetLabel">6-Digit WhatsApp OTP *</label>
+              <input type="text" id="resetOtpInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit WhatsApp OTP" />
+            </div>
             <div class="form-actions" style="margin-top: 10px;">
               <button type="button" class="btn btn-sm btn-outline" id="btnCancelLoginReset">Cancel</button>
-              <button type="button" class="btn btn-sm btn-primary" id="btnApplyLoginReset">Reset PIN</button>
+              <button type="button" class="btn btn-sm btn-outline hidden" id="btnResendForgotOtp">🔄 Resend OTP</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btnApplyLoginReset">📲 Send WhatsApp OTP</button>
             </div>
           </div>
 
@@ -902,6 +920,24 @@
             <button type="button" class="btn btn-sm btn-danger-outline" id="btnVerifyDeleteWhatsapp">Verify Number &amp; Delete</button>
           </div>
         </div>
+        <div class="form-group full recovery-box hidden" id="deleteOtpPanel">
+          <strong>📲 Verify WhatsApp OTP to Delete Account</strong>
+          <p class="muted-note" id="deleteOtpSummary" style="margin: 4px 0 8px;">Enter the 6-digit OTP sent to your registered WhatsApp number.</p>
+          <input
+            type="text"
+            id="deleteOtpInput"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="one-time-code"
+            placeholder="Enter 6-digit WhatsApp OTP"
+          />
+          <p class="field-error hidden" id="deleteOtpError"></p>
+          <div class="form-actions" style="margin-top: 10px;">
+            <button type="button" class="btn btn-sm btn-outline" id="btnCancelDeleteOtp">Back</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btnResendDeleteOtp">🔄 Resend OTP</button>
+            <button type="button" class="btn btn-sm btn-danger-outline" id="btnConfirmDeleteOtp">🗑️ Verify OTP &amp; Delete</button>
+          </div>
+        </div>
         <div class="form-actions full" id="deletePinActions">
           <button type="button" class="btn btn-outline" data-close="deleteAccountModal">Cancel</button>
           <button type="submit" class="btn btn-danger-outline">🗑️ Verify PIN &amp; Delete</button>
@@ -1276,8 +1312,8 @@
   <!-- Optional CDN libraries for universal browser QR scanning & QR SVG generation (graceful fallback when offline) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-  <script src="./config.js?v=76" defer></script>
-  <script src="./cloud.js?v=76" defer></script>
-  <script src="./app.js?v=76" defer></script>
+  <script src="./config.js?v=77" defer></script>
+  <script src="./cloud.js?v=77" defer></script>
+  <script src="./app.js?v=77" defer></script>
 </body>
 </html>

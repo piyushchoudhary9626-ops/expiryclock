@@ -1,0 +1,20 @@
+name: Keep Render Backend Awake & Sweep Reminders
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  wake-and-sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake Render & Run ExpiryClock Alert Sweep
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "$CRON_SECRET" ]; then
+            curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "https://shelfguard-backend-2ue4.onrender.com/api/alerts/sweep"
+          else
+            curl -fsS --max-time 60 "https://shelfguard-backend-2ue4.onrender.com/api/alerts/sweep"
+          fi
