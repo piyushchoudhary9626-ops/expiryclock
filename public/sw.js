@@ -1,5 +1,5 @@
-const CACHE_NAME = 'expiryclock-v77';
-const ASSETS = ['./', './index.html', './privacy.html', './styles.css?v=77', './app.js?v=77', './cloud.js?v=77', './config.js?v=77', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'expiryclock-v78';
+const ASSETS = ['./', './index.html', './privacy.html', './styles.css?v=78', './app.js?v=78', './cloud.js?v=78', './config.js?v=78', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

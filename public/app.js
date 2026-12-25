@@ -502,10 +502,28 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        let friendlyMsg = data.message || data.error || 'OTP request failed.';
+        if (data.detail) {
+          try {
+            const parsed = JSON.parse(data.detail);
+            const code = parsed?.error?.code;
+            if (code === 131030) {
+              friendlyMsg = 'Meta Test Mode (#131030): This number is not in Meta API Allowed List yet (or add your live Business Phone Number in Meta).';
+            } else if (code === 131047) {
+              friendlyMsg = 'Meta requires an approved OTP Template (set WHATSAPP_OTP_TEMPLATE_NAME on Render, or message the business number once first).';
+            } else if (code === 132001 || code === 132000) {
+              friendlyMsg = `Meta Template error (#${code}): Check WHATSAPP_OTP_TEMPLATE_NAME & language in Render.`;
+            } else if (parsed?.error?.message) {
+              friendlyMsg = `${friendlyMsg} (${parsed.error.message})`;
+            }
+          } catch {
+            // keep base message
+          }
+        }
         return {
           ok: false,
           error: data.error || `HTTP_${res.status}`,
-          message: data.message || data.error || 'OTP request failed.',
+          message: friendlyMsg,
           detail: data.detail || '',
         };
       }
@@ -2412,7 +2430,8 @@
     const signature = `${todayKey}|${urgent.map((u) => `${u.item.id}:${u.st.left}`).join(',')}`;
 
     if (acct.lastAlertSignature === signature) return;
-    if (acct.lastAlertDate !== todayKey && currentHHMM < (acct.alertTime || '09:00')) {
+    const alertedTodayInApp = String(acct.lastAlertSignature || '').startsWith(`${todayKey}|`);
+    if (!alertedTodayInApp && currentHHMM < (acct.alertTime || '09:00')) {
       return;
     }
 
@@ -2449,7 +2468,9 @@
       // Static mode still logs browser auto-alert locally
     }
 
-    acct.lastAlertDate = todayKey;
+    if (channels.includes('whatsapp-cloud') || !apiBase()) {
+      acct.lastAlertDate = todayKey;
+    }
     acct.lastAlertSignature = signature;
     acct.alertLogs = [
       {
@@ -5524,13 +5545,25 @@
         $('setWhatsapp').focus();
         return;
       }
+      const newRemindDays = Math.max(1, Number($('setDefaultRemind').value || (isShopAccount() ? 15 : 3)));
+      const newAlertTime = $('setAlertTime').value || '09:00';
+      const scheduleChanged =
+        newAlertTime !== acct.alertTime ||
+        newRemindDays !== Number(acct.defaultReminderDays || 0) ||
+        phone !== acct.whatsappNumber;
       acct.accountName = $('setAccountName').value.trim() || (isShopAccount() ? 'Shop Account' : 'Home Account');
-      acct.defaultReminderDays = Math.max(1, Number($('setDefaultRemind').value || (isShopAccount() ? 15 : 3)));
-      acct.alertTime = $('setAlertTime').value || '09:00';
+      acct.defaultReminderDays = newRemindDays;
+      acct.alertTime = newAlertTime;
       acct.whatsappNumber = phone;
+      if (scheduleChanged) {
+        // Reset daily lock so changing alertTime / lead days triggers WhatsApp & app check cleanly
+        acct.lastAlertDate = '';
+        acct.lastAlertSignature = '';
+      }
       saveStore();
       closeModal('settingsModal');
       render();
+      if (scheduleChanged) runAutoExpiryEngine();
       showToast(`${acct.accountName} settings saved!`);
     });
 
@@ -5804,11 +5837,13 @@
         { buttonEl: triggerBtn, loadingText: '⏳ Sending WhatsApp OTP...' }
       );
       if (!sendRes.ok) {
+        const errMsg = sendRes.message || 'Could not send WhatsApp OTP for account deletion.';
         const activeErr = $('deleteForgotPanel').classList.contains('hidden') ? $('deleteAccountError') : $('deleteRecoveryError');
         if (activeErr) {
-          activeErr.textContent = sendRes.message || 'Could not send WhatsApp OTP for account deletion.';
+          activeErr.textContent = errMsg;
           activeErr.classList.remove('hidden');
         }
+        showToast(errMsg);
         return;
       }
       deleteOtpState = { userId: target.id, phone, auth, challengeToken: sendRes.challengeToken };

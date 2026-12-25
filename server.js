@@ -813,10 +813,26 @@ const server = http.createServer(async (req, res) => {
     const otp = String(crypto.randomInt(100000, 1000000));
     const waRes = await sendWhatsAppOtpMessage(phone, otp, purpose);
     if (!waRes.sent) {
+      let friendlyMsg = 'Could not send WhatsApp OTP. Check Meta WhatsApp template or server credentials.';
+      let metaCode = null;
+      try {
+        const parsed = JSON.parse(waRes.reason || '{}');
+        metaCode = parsed?.error?.code || null;
+        if (metaCode === 131030) {
+          friendlyMsg = 'Number not in Meta Test Allowed List (#131030). Add number to Meta Allowlist or connect a live Business Phone Number.';
+        } else if (metaCode === 131047) {
+          friendlyMsg = 'Meta requires approved OTP Template (#131047). Set WHATSAPP_OTP_TEMPLATE_NAME on Render or message the business number once.';
+        } else if (metaCode === 132001 || metaCode === 132000) {
+          friendlyMsg = `Approved Meta Template mismatch (#${metaCode}). Verify WHATSAPP_OTP_TEMPLATE_NAME & language on Render.`;
+        }
+      } catch {
+        // ignore parse errors
+      }
       return sendJson(res, 502, {
         ok: false,
         error: 'WHATSAPP_SEND_FAILED',
-        message: 'Could not send WhatsApp OTP. Check Meta WhatsApp template or server credentials.',
+        metaCode,
+        message: friendlyMsg,
         detail: waRes.reason || '',
       });
     }
