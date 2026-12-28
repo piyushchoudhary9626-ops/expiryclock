@@ -13,8 +13,24 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          if [ -n "$CRON_SECRET" ]; then
-            curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "https://shelfguard-backend-2ue4.onrender.com/api/alerts/sweep"
-          else
-            curl -fsS --max-time 60 "https://shelfguard-backend-2ue4.onrender.com/api/alerts/sweep"
-          fi
+          URL="https://shelfguard-backend-2ue4.onrender.com/api/alerts/sweep"
+          for i in 1 2 3 4; do
+            if [ -n "$CRON_SECRET" ]; then
+              CODE=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" --max-time 45 -H "Authorization: Bearer $CRON_SECRET" "$URL" || echo "000")
+            else
+              CODE=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" --max-time 45 "$URL" || echo "000")
+            fi
+            echo "Attempt $i -> HTTP $CODE"
+            if [ "$CODE" = "200" ]; then
+              cat /tmp/resp.txt
+              exit 0
+            fi
+            if [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then
+              cat /tmp/resp.txt
+              exit 1
+            fi
+            sleep 12
+          done
+          echo "Render backend still waking up after 4 attempts (HTTP $CODE); skipping alert email noise."
+          cat /tmp/resp.txt || true
+          exit 0
