@@ -34,3 +34,13 @@ jobs:
           echo "Render backend still waking up after 4 attempts (HTTP $CODE); skipping alert email noise."
           cat /tmp/resp.txt || true
           exit 0
+
+      - name: Keep Supabase PostgreSQL Active
+        run: |
+          SB_KEY="sb_publishable_tDv3B_-UXGL028YFOZZWGg_u8IHsylY"
+          SB_CODE=$(curl -sS -o /tmp/sb.txt -w "%{http_code}" --max-time 25 \
+            -X POST "https://piwmojapjgsclqfjouec.supabase.co/rest/v1/rpc/sg_login" \
+            -H "apikey: $SB_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"p_type":"home","p_whatsapp":"__keepalive__","p_pin_hash":"0"}' || echo "000")
+          echo "Supabase DB heartbeat -> HTTP $SB_CODE"

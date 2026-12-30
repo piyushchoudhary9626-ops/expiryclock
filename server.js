@@ -379,7 +379,8 @@ async function supabaseFetch(restPath, options = {}) {
     },
   });
   if (!res.ok) {
-    throw new Error(`Supabase HTTP ${res.status}`);
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Supabase HTTP ${res.status}${errText ? `: ${errText.slice(0, 140)}` : ''}`);
   }
   const text = await res.text();
   return text ? JSON.parse(text) : null;
@@ -471,12 +472,24 @@ async function runSupabaseExpirySweep(forceUserId = null) {
   return { checkedAt: now.toISOString(), istTime: currentHHMM, source: 'supabase', triggered };
 }
 
+let lastSupabaseHeartbeatMs = 0;
+
 async function runScheduledExpirySweep(forceUserId = null) {
+  let supabaseError = '';
   if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
     try {
-      return await runSupabaseExpirySweep(forceUserId);
+      const res = await runSupabaseExpirySweep(forceUserId);
+      if (Date.now() - lastSupabaseHeartbeatMs > 6 * 3600 * 1000) {
+        lastSupabaseHeartbeatMs = Date.now();
+        supabaseFetch('sg_app_metrics?id=eq.1', {
+          method: 'PATCH',
+          body: JSON.stringify({ updated_at: new Date().toISOString() }),
+        }).catch(() => {});
+      }
+      return res;
     } catch (err) {
-      console.error('Supabase sweep error:', err.message);
+      supabaseError = err.message || 'Unknown Supabase error';
+      console.error('Supabase sweep error:', supabaseError);
     }
   }
 
@@ -544,7 +557,13 @@ async function runScheduledExpirySweep(forceUserId = null) {
   if (changed) {
     writeStore(store);
   }
-  return { checkedAt: now.toISOString(), istTime: currentHHMM, triggered };
+  return {
+    checkedAt: now.toISOString(),
+    istTime: currentHHMM,
+    source: 'local-fallback',
+    ...(supabaseError ? { supabaseError } : {}),
+    triggered,
+  };
 }
 
 function sendJson(res, statusCode, payload) {
