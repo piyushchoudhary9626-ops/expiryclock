@@ -5258,10 +5258,59 @@
     $('mnavSticker').addEventListener('click', openBlankStickerModal);
     $('mnavSettings').addEventListener('click', openSettingsModal);
 
-    $('searchInput').addEventListener('input', (e) => {
-      searchQuery = e.target.value;
+    function applySearchQueryUpdate(term, { fromVoice = false, scrollToResults = false } = {}) {
+      const cleanTerm = String(term || '');
+      $('searchInput').value = cleanTerm;
+      searchQuery = cleanTerm;
       currentPage = 1;
-      renderList();
+
+      const acct = getActiveAccount();
+      let switchedTo = null;
+      if (acct && cleanTerm.trim()) {
+        const hasActiveMatch = (acct.items || []).some((item) => smartSearchScore(item, cleanTerm) > 0);
+        const hasHistMatch = (acct.history || []).some((h) => smartSearchScore(h, cleanTerm) > 0);
+
+        if (fromVoice) {
+          const targetTab = hasActiveMatch || !hasHistMatch ? 'all' : 'history';
+          if (activeFilter !== targetTab || activeCategoryFilter !== 'all' || selectedCalendarDate) {
+            activeFilter = targetTab;
+            activeCategoryFilter = 'all';
+            selectedCalendarDate = '';
+            switchedTo = targetTab;
+          }
+        } else {
+          const currentMatches =
+            activeFilter === 'history'
+              ? (acct.history || []).filter((h) => smartSearchScore(h, cleanTerm) > 0).length
+              : (acct.items || []).filter((item) => {
+                  const st = getItemStatus(item);
+                  const tabOk = activeFilter === 'all' || st.key === activeFilter;
+                  const catOk = activeCategoryFilter === 'all' || (String(item.category || 'Other').trim() || 'Other') === activeCategoryFilter;
+                  const dateOk = !selectedCalendarDate || item.expiryDate === selectedCalendarDate;
+                  return tabOk && catOk && dateOk && smartSearchScore(item, cleanTerm) > 0;
+                }).length;
+          if (currentMatches === 0 && (hasActiveMatch || hasHistMatch)) {
+            const targetTab = hasActiveMatch ? 'all' : 'history';
+            activeFilter = targetTab;
+            activeCategoryFilter = 'all';
+            selectedCalendarDate = '';
+            switchedTo = targetTab;
+          }
+        }
+      }
+
+      render();
+      if (scrollToResults) {
+        const target = $('listSectionTitle') || $('itemsToolbar');
+        if (target && target.scrollIntoView) {
+          setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 40);
+        }
+      }
+      return switchedTo;
+    }
+
+    $('searchInput').addEventListener('input', (e) => {
+      applySearchQueryUpdate(e.target.value, { fromVoice: false, scrollToResults: false });
     });
 
     $('categoryFilterSelect').addEventListener('change', (e) => {
@@ -6078,18 +6127,17 @@
         onInterim: (partial) => {
           const liveTerm = cleanVoiceSearchQuery(partial);
           if (!liveTerm) return;
-          $('searchInput').value = liveTerm;
-          searchQuery = liveTerm;
-          currentPage = 1;
-          renderList();
+          applySearchQueryUpdate(liveTerm, { fromVoice: true, scrollToResults: false });
         },
         onResult: (transcript) => {
           const term = cleanVoiceSearchQuery(transcript) || transcript.trim();
-          $('searchInput').value = term;
-          searchQuery = term;
-          currentPage = 1;
-          renderList();
-          showToast(currentLang === 'hi' ? `खोजा: "${term}"` : `Searching: "${term}"`);
+          const switched = applySearchQueryUpdate(term, { fromVoice: true, scrollToResults: true });
+          const hi = currentLang === 'hi';
+          if (switched === 'history') {
+            showToast(hi ? `History में खोजा: "${term}"` : `Showing in History: "${term}"`);
+          } else {
+            showToast(hi ? `All Items में खोजा: "${term}"` : `Showing in All: "${term}"`);
+          }
         },
       });
     });
@@ -6855,7 +6903,7 @@
     ['oil', 'tel', 'तेल', 'నూనె', 'எண்ணெய்', 'तेल', 'તેલ', 'তেল', 'ಎಣ್ಣೆ', 'എണ്ണ', 'ਤੇਲ', 'aayil', 'oilu'],
     ['mustard', 'sarson', 'sarso', 'rai', 'सरसों', 'सरसो', 'राई', 'ఆవాలు', 'கடுகு', 'मोहरी', 'રાઈ', 'সরিষা', 'ಸಾಸಿವೆ', 'കടുക്', 'ਸਰ੍ਹੋਂ'],
     ['coconut', 'nariyal', 'नारियल', 'కొబ్బరి', 'தேங்காய்', 'खोबरे', 'નાળિયેર', 'নারকেল', 'ತೆಂಗಿನಕಾಯಿ', 'തേങ്ങ', 'ਨਾਰੀਅਲ'],
-    ['milk', 'doodh', 'dudh', 'दूध', 'పాలు', 'பால்', 'दुध', 'દૂધ', 'দুধ', 'ಹಾಲು', 'പാൽ', 'ਦੁੱਧ', 'dairy', 'paal', 'palu'],
+    ['milk', 'doodh', 'dudh', 'दूध', 'పాలు', 'பால்', 'दुध', 'દૂધ', 'দুধ', 'ಹಾಲು', 'പാൽ', 'ਦੁੱਧ', 'paal', 'palu'],
     ['curd', 'dahi', 'yogurt', 'yoghurt', 'दही', 'పెరుగు', 'தயிர்', 'दही', 'દહીં', 'দই', 'ಮೊಸರು', 'തൈര്', 'ਦਹੀਂ'],
     ['ghee', 'tuup', 'ghrita', 'घी', 'నెయ్యి', 'நெய்', 'तूप', 'ઘી', 'ঘি', 'ತುಪ್ಪ', 'നെയ്യ്', 'ਘਿਓ'],
     ['butter', 'makhan', 'makkhan', 'मक्खन', 'माखन', 'వెண்ணெய்', 'வெண்ணெய்', 'लोणी', 'માખણ', 'মাখন', 'ಬೆಣ್ಣೆ', 'വെണ്ണ', 'ਮੱਖਣ'],
@@ -6864,7 +6912,7 @@
     ['flour', 'atta', 'aata', 'maida', 'gehun', 'wheat', 'आटा', 'मैदा', 'गेहूं', 'పిండి', 'గోధుమ', 'மாவு', 'कणीक', 'લોટ', 'আটা', 'ময়দা', 'ಹಿಟ್ಟು', 'മാവ്', 'ਆਟਾ'],
     ['sugar', 'cheeni', 'chini', 'shakkar', 'चीनी', 'शक्कर', 'చక్కెర', 'పంచదార', 'சர்க்கரை', 'साखर', 'ખાંડ', 'চিনি', 'ಸಕ್ಕರೆ', 'പഞ്ചസാര', 'ਖੰਡ'],
     ['salt', 'namak', 'नमक', 'ఉప్పు', 'உப்பு', 'मीठ', 'મીઠું', 'নুন', 'লবণ', 'ಉಪ್ಪು', 'ഉപ്പ്', 'ਨਮਕ'],
-    ['bread', 'pav', 'roti', 'bakery', 'ब्रेड', 'पाव', 'రోటీ', 'రొట్టె', 'ரொட்டி', 'पाव', 'બ્રેડ', 'পাউরুটি', 'ಬ್ರೆಡ್', 'ബ്രെഡ്', 'ਬ੍ਰੈੱਡ'],
+    ['bread', 'pav', 'roti', 'ब्रेड', 'पाव', 'రోటీ', 'రొట్టె', 'ரொட்டி', 'पाव', 'બ્રેડ', 'পাউরুটি', 'ಬ್ರೆಡ್', 'ബ്രെഡ്', 'ਬ੍ਰੈੱਡ'],
     ['biscuit', 'biscuits', 'cookie', 'cookies', 'बिस्कुट', 'बिस्किट', 'బిస్కెట్', 'பிஸ்கட்', 'બિસ્કિટ', 'বিস্কুট', 'ಬಿಸ್ಕತ್', 'ബിസ്കറ്റ്', 'ਬਿਸਕੁਟ'],
     ['tea', 'chai', 'चाय', 'టీ', 'தேநீர்', 'चहा', 'ચા', 'চা', 'ಚಹಾ', 'ചായ', 'ਚਾਹ'],
     ['coffee', 'kafi', 'कॉफी', 'కాఫీ', 'காபி', 'कॉफी', 'કોફી', 'কফি', 'ಕಾಫಿ', 'കാപ്പി', 'ਕੌਫੀ'],
