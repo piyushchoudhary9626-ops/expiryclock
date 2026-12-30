@@ -570,6 +570,10 @@ begin
 end;
 $$;
 
+-- Grant service_role table privileges for server.js background reminder sweep
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.sg_accounts, public.sg_items, public.sg_alert_logs, public.sg_app_metrics, public.sg_admin_config, public.sg_ratings to service_role;
+
 -- Grant execute permissions on RPCs to anon & authenticated
 grant execute on function public.sg_signup(text, text, text, text, integer, text, boolean) to anon, authenticated;
 grant execute on function public.sg_login(text, text, text) to anon, authenticated;
